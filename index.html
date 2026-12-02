@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cronograma Acadêmico</title>
+
+<!-- ---------- "instalar como app" (ícone na tela de início, sem barra do
+     navegador). iOS: usa as tags apple-*. Android/Chrome: usa o manifest.json. ---------- -->
 <meta name="theme-color" content="#16181d">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,7 +20,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
-     
+
+<!-- =====================================================================
+     FIREBASE — inicialização (módulo ES, carregado do CDN oficial)
+     Site hospedado no Netlify (a partir do GitHub); os dados ficam no
+     Firestore e a lógica de servidor roda em Cloud Functions — ver
+     functions/index.js e firestore.rules no repositório.
+     Isto roda num <script type="module"> separado (obrigatório para os
+     imports funcionarem) e expõe tudo em window.Firebase, que o script
+     principal mais abaixo usa (ver objeto "Remote"). ===================== -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js";
   import { getAnalytics, isSupported as analyticsIsSupported } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-analytics.js";
@@ -25,6 +36,18 @@
     getFirestore, collection, collectionGroup, doc, getDoc, getDocs, setDoc, addDoc,
     updateDoc, deleteDoc, query, where, orderBy, limit, onSnapshot, writeBatch,
   } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js";
+  // Sem Firebase Storage neste projeto (por escolha) — "Arquivos da Turma"
+  // funciona só por link (Google Drive, Docs etc.), então não precisa do
+  // SDK de Storage nem do produto Storage ativado no Console.
+  // Sem Cloud Functions neste projeto (por escolha, pra não exigir o plano
+  // Blaze/cartão de crédito) e SEM Firebase Authentication (por escolha do
+  // presidente) — toda a lógica de negócio roda no próprio navegador, e o
+  // Firestore fica com leitura/escrita abertas (ver firestore.rules).
+
+  // Config pública do projeto "turma23b" — não é segredo: a segurança do
+  // Firebase vem das regras do Firestore e da validação nas Cloud
+  // Functions, não de esconder esta configuração (ela viaja pro navegador
+  // de qualquer jeito, em qualquer app Firebase).
   const firebaseConfig = {
     apiKey: "AIzaSyBWq1IDLGAup_Id4exm5ivLyKgUhPJV_6k",
     authDomain: "turma23b.firebaseapp.com",
@@ -63,9 +86,14 @@
   --surface-2:#fbfbfd;
   --ink-solid:#16181d;
   --topbar-bg:rgba(255,255,255,.94);
+  /* Texto em cima da cor da disciplina (cards da semana): no claro, segue o
+     texto normal do site. No escuro isso é sobrescrito para ficar sempre
+     escuro, já que o fundo colorido do card continua claro nos dois temas. */
   --ev-ink:var(--ink);
   --ev-ink-2:var(--ink-2);
   --ev-ink-3:var(--ink-3);
+  /* Usadas só no painel do Coordenador da Tutoria (quem fala agora/sugestão/
+     badges de "falou mais/menos"). */
   --amber-bg:#fff3cd; --amber-ink:#664d03; --amber-line:#ffe28a;
   --emerald-bg:#d1e7dd; --emerald-ink:#0f5132; --emerald-line:#9fd8bd;
   --rose-bg:#f8d7da; --rose-ink:#842029; --rose-line:#efadb3;
@@ -84,6 +112,8 @@
   --surface:#1b1e25;
   --surface-2:#20232b;
   --topbar-bg:rgba(20,22,27,.88);
+  /* fixo (não usa var(--ink)): o fundo dos cards da semana continua claro
+     de propósito nos dois temas, então o texto ali precisa continuar escuro */
   --ev-ink:#16181d;
   --ev-ink-2:#4a5160;
   --ev-ink-3:#6b7280;
@@ -108,6 +138,11 @@ h1,h2,h3,h4,p{margin:0}
 .ic{flex:none;vertical-align:middle}
 .muted{color:var(--ink-2)}
 
+/* Cor por categoria (disciplina, ou eixo dentro de Habilidades Profissionais):
+   --c e --cb vêm de um estilo inline por evento (função catStyle), não mais
+   de uma classe fixa — assim qualquer quantidade de cores funciona igual. */
+
+/* ---------- botões e campos ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:38px;padding:0 16px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);font-weight:500;white-space:nowrap;transition:background .15s,border-color .15s}
 .btn:hover{background:var(--soft)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -175,7 +210,9 @@ h1,h2,h3,h4,p{margin:0}
 .tab.is-active{color:var(--ink)}
 .tab.is-active::after{content:'';position:absolute;left:14px;right:14px;bottom:-1px;height:2px;background:var(--accent);border-radius:2px}
 .spacer{flex:1}
-
+/* status de sincronização: só uma bolinha discreta no canto inferior direito
+   (verde = ok, amarela = sincronizando, vermelha = sem conexão). Clicar nela
+   sincroniza na hora; passar o mouse mostra a hora da última sincronização. */
 .sync-dot{position:fixed;right:8px;bottom:8px;z-index:15;width:24px;height:24px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;padding:0;opacity:.5;transition:opacity .15s}
 .sync-dot:hover{opacity:1}
 .sync-dot i{display:block;width:9px;height:9px;border-radius:50%;background:#2fb872}
@@ -186,7 +223,7 @@ h1,h2,h3,h4,p{margin:0}
 .avatar{width:30px;height:30px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:12px;font-weight:600}
 .who small{display:block;color:var(--ink-3);font-weight:400;font-size:12px;line-height:1.2}
 
-
+/* ---------- página ---------- */
 .page{max-width:1360px;margin:0 auto;padding:26px 24px 64px}
 .toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px}
 .nav{display:flex;align-items:center;gap:8px}
@@ -199,7 +236,7 @@ h1,h2,h3,h4,p{margin:0}
 .lg.is-off{opacity:.5}
 .lg.is-off span{text-decoration:line-through}
 
-
+/* ---------- grade semanal ---------- */
 .wk{display:grid;grid-template-columns:104px repeat(var(--cols),minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .wk>*{background:var(--surface)}
 .wk-head{padding:12px 8px 10px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px}
@@ -243,8 +280,11 @@ h1,h2,h3,h4,p{margin:0}
 .add-cell:hover{background:var(--soft);color:var(--ink)}
 @media (hover:none){.add-cell{opacity:1;border-color:var(--line)}}
 
-
+/* lista por dia (celular) */
 .dl{display:none;flex-direction:column;gap:12px}
+/* visão "Hoje": um card de dia sozinho, sempre visível (não entra no
+   toggle de .wk/.dl por tamanho de tela — é a mesma visão em qualquer
+   largura) e com um teto de largura pra não esticar demais em telas grandes */
 .dl-solo{display:flex;flex-direction:column;gap:12px;max-width:640px}
 .dl-day{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
 .dl-day.is-today{border-color:var(--accent)}
@@ -255,7 +295,7 @@ h1,h2,h3,h4,p{margin:0}
 .dl .stack{display:flex;flex-direction:column;gap:6px}
 .dl-empty{color:var(--ink-3);font-size:13px}
 
-
+/* ---------- visão mensal ---------- */
 .mo{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .mo>*{background:var(--surface)}
 .mo-wd{padding:10px;text-align:center;font-size:13px;color:var(--ink-3);font-weight:500}
@@ -276,6 +316,59 @@ h1,h2,h3,h4,p{margin:0}
 .mo-dots{display:none;gap:3px;flex-wrap:wrap}
 .mo-dots i{width:6px;height:6px;border-radius:50%;background:var(--c)}
 
+/* ---------- feriado: o dia inteiro fica preenchido ---------- */
+.wk>.wk-cell.is-feriado,.wk>.wk-head.is-feriado{background:color-mix(in srgb,var(--cb) 42%,var(--surface))}
+.wk>.wk-head.is-feriado .dn{background:var(--cb);color:var(--c)}
+.wk>.wk-cell.is-feriado.is-today{background:color-mix(in srgb,var(--cb) 52%,var(--surface))}
+.dl-day.is-feriado .dl-body{background:color-mix(in srgb,var(--cb) 42%,var(--surface))}
+.mo>.mo-cell.is-feriado{background:color-mix(in srgb,var(--cb) 42%,var(--surface))}
+.ev-feriado{display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:7px 10px;border:0;border-radius:6px;background:var(--cb);box-shadow:inset 3px 0 0 var(--c);color:var(--ev-ink);font-size:12.5px;font-weight:600;line-height:1.3}
+.ev-feriado .ic{flex:none;color:var(--c)}
+.ev-feriado span{flex:1;min-width:0;overflow-wrap:anywhere}
+.ev-feriado small{font-size:11px;font-weight:500;color:var(--ev-ink-2);flex:none}
+.mo-cell .ev-feriado{padding:3px 6px;font-size:11.5px}
+.mo-cell .ev-feriado small{display:none}
+.dt-flag{display:inline-flex;align-items:center;justify-content:center;color:#d98a00;cursor:pointer;vertical-align:middle;margin-left:3px;line-height:0}
+.wk-head .dt-flag{position:absolute;top:8px;right:10px;margin:0}
+.wk-head{position:relative}
+.ev-meta .ic,.chip .ic,.lg .ic{vertical-align:-2px;margin-right:3px}
+.lg .ic{margin:0;color:var(--c)}
+
+.btn-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--accent);color:#fff;font-size:11.5px;font-weight:600}
+
+/* ---------- aba Configurações ---------- */
+.cfg-sec{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:18px 20px;margin-bottom:18px}
+.cfg-sec>h2{font-size:17px;font-weight:600;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.cfg-sec>.muted{margin:0 0 14px;max-width:70ch}
+.cfg-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px}
+.cfg-tabs button{padding:7px 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:13px;font-weight:500;color:var(--ink-2)}
+.cfg-tabs button.is-active{background:var(--accent);border-color:var(--accent);color:#fff}
+.cfg-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.cfg-row:first-of-type{border-top:0}
+.cfg-row .cfg-nome{flex:1 1 180px;min-width:0;font-weight:500;overflow-wrap:anywhere}
+.cfg-row .cfg-nome small{display:block;font-weight:400;color:var(--ink-3);font-size:12px}
+.cfg-cor{width:44px;height:34px;padding:2px;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);cursor:pointer}
+.cfg-prev{min-width:130px}
+.cfg-add{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.cfg-add .input{flex:1 1 220px}
+.cfg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.cfg-card{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface-2)}
+.cfg-card h3{font-size:14px;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cfg-card .textarea{min-height:120px;font-size:13px}
+.cfg-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.cfg-ok{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#1a7f37}
+.cfg-passos{margin:8px 0 0;padding-left:20px;color:var(--ink-2);font-size:13.5px;line-height:1.6}
+.cfg-passos code{font-size:12.5px}
+
+/* ---------- envio de arquivos ---------- */
+.up-box{border:1.5px dashed var(--line-2);border-radius:10px;padding:14px;background:var(--surface-2);display:flex;flex-direction:column;gap:8px}
+.up-box input[type=file]{font-size:13px;max-width:100%}
+.up-lista{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--ink-2)}
+.up-lista span{display:flex;align-items:center;gap:6px}
+.up-prog{height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.up-prog>i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+
+/* ---------- estados vazios ---------- */
 .empty{border:1px dashed var(--line-2);border-radius:12px;padding:56px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
 .empty .ic{color:var(--ink-3);margin-bottom:6px}
 .empty h3{font-size:16px;font-weight:600}
@@ -283,6 +376,7 @@ h1,h2,h3,h4,p{margin:0}
 .empty .btn{margin-top:10px}
 .summary{color:var(--ink-2);margin:0 0 14px}
 
+/* ---------- histórico ---------- */
 .hist-month{font-size:15px;font-weight:600;margin:26px 0 10px}
 .hist-list{border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .hist-row{display:grid;grid-template-columns:190px 1fr auto auto;gap:16px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
@@ -294,10 +388,12 @@ h1,h2,h3,h4,p{margin:0}
 .hist-actions{display:flex;gap:6px}
 .now-tag{font-size:12px;color:var(--accent);font-weight:500;margin-left:8px}
 
+/* ---------- segmentado com rádio (arquivos) ---------- */
 .seg label{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 16px;border-radius:7px;font-weight:500;color:var(--ink-2);cursor:pointer}
 .seg input[type=radio]{position:absolute;opacity:0;width:0;height:0}
 .seg label:has(input:checked){background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(22,24,29,.06)}
 
+/* ---------- arquivos da turma ---------- */
 .arq-group{margin-bottom:28px}
 .arq-group-title{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;margin-bottom:10px}
 .arq-group-title .dot{width:10px;height:10px;border-radius:50%;background:var(--cb);box-shadow:inset 0 0 0 2px var(--c)}
@@ -321,6 +417,7 @@ h1,h2,h3,h4,p{margin:0}
   .arq-acoes{width:100%;justify-content:flex-end}
 }
 
+/* ---------- mural de avisos ---------- */
 .mural-list{display:flex;flex-direction:column;gap:12px}
 .mural-item{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--surface)}
 .mural-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
@@ -333,6 +430,7 @@ h1,h2,h3,h4,p{margin:0}
 .mural-lido summary::-webkit-details-marker{color:var(--ink-3)}
 .mural-lido p{margin-top:6px;overflow-wrap:anywhere}
 
+/* citações múltiplas e opções da enquete, no formulário de publicar aviso */
 .mu-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .mu-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 12px;border-radius:999px;background:var(--soft);border:1px solid var(--line);font-size:12.5px;max-width:100%}
 .mu-chip button{display:inline-flex;color:var(--ink-3);border-radius:50%;padding:2px}
@@ -340,6 +438,7 @@ h1,h2,h3,h4,p{margin:0}
 .mu-opcao-row{display:flex;align-items:center;gap:6px;margin-bottom:8px}
 .mu-opcao-row .input{flex:1}
 
+/* enquete: opções com barra de resultado embutida */
 .enquete{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .enquete-opcao{position:relative;width:100%;text-align:left;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);overflow:hidden;padding:0}
 .enquete-opcao:hover{border-color:var(--accent)}
@@ -350,6 +449,7 @@ h1,h2,h3,h4,p{margin:0}
 .enquete-texto{flex:1;font-size:13.5px;overflow-wrap:anywhere}
 .enquete-n{font-size:12.5px;color:var(--ink-2);font-weight:600;flex:none}
 
+/* ---------- datas importantes ---------- */
 .data-list{display:flex;flex-direction:column;gap:10px}
 .data-item{display:flex;align-items:center;gap:14px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .data-item.hoje{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
@@ -368,6 +468,7 @@ h1,h2,h3,h4,p{margin:0}
 .data-passadas{margin-top:16px;font-size:13px}
 .data-passadas summary{cursor:pointer;color:var(--ink-2);font-weight:500}
 
+/* ---------- busca única ---------- */
 .confirm-backdrop{position:fixed;inset:0;z-index:90;background:rgba(22,24,29,.45);display:grid;place-items:center;padding:16px}
 .confirm-box{width:100%;max-width:400px;background:var(--surface);color:var(--ink);border-radius:14px;box-shadow:0 24px 70px rgba(22,24,29,.35);padding:22px;animation:rise .15s ease-out}
 .confirm-box p{margin:0 0 18px;font-size:14.5px;line-height:1.5}
@@ -385,12 +486,6 @@ h1,h2,h3,h4,p{margin:0}
 .busca-item .ic{flex:none;color:var(--ink-3)}
 .busca-texto{flex:1;min-width:0;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-.aniversarios{border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:16px;background:var(--surface)}
-.aniversarios-titulo{font-size:13px;font-weight:600;color:var(--ink-2)}
-.aniversarios-lista{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:8px}
-.aniversario-item{font-size:13px;color:var(--ink)}
-.aniversario-item.is-hoje{padding:4px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
-.aniversario-item.is-hoje b{color:inherit}
 @media (max-width:640px){
   .data-item{flex-wrap:wrap}
   .data-contagem{order:3;width:100%;padding-left:66px;margin-top:-6px}
@@ -400,6 +495,7 @@ h1,h2,h3,h4,p{margin:0}
 .mural-cita.is-off{background:var(--soft);color:var(--ink-3)}
 a.mural-cita{text-decoration:none}
 
+/* ---------- Notas / Envio de Notas / Discentes ---------- */
 .notas-gate{max-width:420px;margin:24px auto;border:1px solid var(--line);border-radius:14px;padding:28px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--surface)}
 .notas-gate h3{margin-top:4px}
 .notas-gate-form{width:100%;text-align:left;margin-top:14px}
@@ -438,6 +534,7 @@ a.mural-cita{text-decoration:none}
   .lote-input{width:76px}
 }
 
+/* ---------- modal ---------- */
 .overlay{position:fixed;inset:0;z-index:50;background:rgba(22,24,29,.4);display:flex;align-items:flex-start;justify-content:center;padding:5vh 16px;overflow:auto;animation:fade .15s ease-out}
 .modal{width:100%;max-width:660px;background:var(--surface);border-radius:16px;box-shadow:0 24px 70px rgba(22,24,29,.28);padding:28px;animation:rise .18s ease-out}
 .modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:6px}
@@ -463,6 +560,7 @@ a.mural-cita{text-decoration:none}
 .modal-foot .spacer{flex:1}
 .following{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);font-size:13px;font-weight:500}
 
+/* ---------- Encerrar Semestre / Histórico de semestres (aba Discentes) ---------- */
 .sem-box{margin-top:18px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
 .sem-box h4{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--ink-2);margin:0}
 .modal.semwizard,.modal.historico{max-width:720px}
@@ -481,6 +579,9 @@ a.mural-cita{text-decoration:none}
 @media (max-width:620px){
   .sem-grupo-head,.sem-grupo-row{grid-template-columns:1fr 76px 118px;gap:6px}
 }
+
+/* ---------- Coordenador da Tutoria (visual minimalista: sem cores fortes,
+   só tons neutros + o azul de destaque que o resto do site já usa) ---------- */
 .modal.coord kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;padding:1px 5px;background:var(--surface-2);border:1px solid var(--line-2);border-radius:5px;font-size:10.5px}
 .modal.coord{width:92vw;max-width:980px;height:82vh;padding:0;display:flex;flex-direction:column;overflow:hidden}
 .coord-top{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line)}
@@ -534,6 +635,7 @@ a.mural-cita{text-decoration:none}
   .coord-col-obj{max-height:36%;border-right:none;border-bottom:1px solid var(--line)}
 }
 
+/* ---------- avisos ---------- */
 .toast-root{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:max-content;max-width:calc(100vw - 32px)}
 .toast{background:var(--ink-solid);color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;box-shadow:0 8px 28px rgba(22,24,29,.25);animation:rise .2s ease-out}
 .toast.err{background:var(--danger)}
@@ -543,6 +645,7 @@ a.mural-cita{text-decoration:none}
 @keyframes pulse{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
+/* ---------- responsivo ---------- */
 @media (max-width:900px){
   .topbar-in{flex-wrap:wrap;gap:8px 16px;padding:10px 16px 0}
   .tabs{order:3;width:100%;min-height:42px;overflow-x:auto}
@@ -565,14 +668,17 @@ a.mural-cita{text-decoration:none}
   .toolbar .spacer{display:none}
 }
 
+/* ---------- impressão ---------- */
 .print-head{display:none}
 .print-all-sheet{display:none}
 .print-table{width:100%;border-collapse:collapse;font-size:9.5px;line-height:1.25}
 .print-table th,.print-table td{border:1px solid #ccc;padding:.25em .7em;text-align:left;vertical-align:top}
 .print-table th{background:#f2f2f2;font-weight:600}
 .print-table td:first-child,.print-table th:first-child{white-space:nowrap}
+/* muita coisa pra imprimir: divide em duas tabelas lado a lado (mesma formatação) */
 .print-cols{display:flex;gap:6mm;align-items:flex-start}
 .print-cols .print-table{flex:1;min-width:0}
+/* "molde" invisível usado só pra medir a altura antes de imprimir */
 .print-measure .wk{display:grid!important;border-radius:0}
 .print-measure .wk-cell{min-height:90px}
 .print-measure .ev-detail{display:block}
@@ -591,6 +697,7 @@ a.mural-cita{text-decoration:none}
   .ev-row{break-inside:avoid}
   .ev-detail{display:block}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  /* "Imprimir tudo": some a grade da semana atual e mostra só a tabela geral */
   body.print-all-mode .wk,body.print-all-mode .dl,body.print-all-mode .print-head{display:none!important}
   body.print-all-mode .print-all-sheet{display:block}
 }
@@ -603,25 +710,75 @@ a.mural-cita{text-decoration:none}
 (() => {
 'use strict';
 
+/* =====================================================================
+   CONFIGURAÇÃO
+   ===================================================================== */
 const CONFIG = {
+  // true = usa o Firebase (Firestore + Cloud Functions) como servidor de
+  // verdade. false = modo demonstração: tudo fica salvo só neste navegador
+  // (nenhum dado é enviado a lugar nenhum). O projeto já vem configurado
+  // (ver o <script type="module"> no <head> deste arquivo), então deixe true.
   USE_FIREBASE: true,
+
+  // URL pública da Cloud Function "icsFeed" (assinatura de calendário —
+  // Google Calendar/Apple/Outlook). Depois de rodar "firebase deploy", o
+  // terminal mostra essa URL — cole aqui (termina em .../icsFeed). Enquanto
+  // ficar em branco, o botão "Assinar no calendário" mostra um aviso em vez
+  // do link.
   ICS_URL: '',
+
+  // Endereço do Google Apps Script (google-script/Arquivos.gs) que guarda os
+  // arquivos no Drive e serve o calendário assinável. Normalmente é salvo pela
+  // aba Configurações (fica no Firestore); preencher aqui só serve de padrão.
+  UPLOAD_URL: '',
+
+  // De quanto em quanto tempo o site confere se há novidades (ms). As
+  // notificações (sino no topo) chegam na hora, por assinatura em tempo
+  // real (onSnapshot); o resto dos dados (cronograma, mural etc.) usa esse
+  // intervalo de verificação, igual ao modelo antigo.
   POLL_MS: 60000,
+
+  // Os 3 docentes do rodízio de Morfofuncional (troque pelos nomes reais).
   DOCENTES_MORFO: ['Juarez de Sousa', 'Christian Diniz de Lima', 'Antônio Quaresma da Silva', 'Daniel Berreta Moreira'],
+
+  // Tutor(a) de cada grupo de tutoria. Preenchido aqui, o campo "Tutor(a)" do
+  // formulário já vem sugerido ao escolher T1 ou T2. Vazio = sem sugestão.
   TUTORES: { T1: '', T2: '' },
+
+  // Usados apenas no modo demonstração. Com o Firebase, o login é
+  // conferido no servidor (veja functions/index.js).
   DEMO_USERS: Array.from({ length: 18 }, (_, i) => 'aluno' + String(i + 1).padStart(2, '0')),
+  // Só vale no modo demonstração (sem servidor). NÃO é a senha real do presidente —
+  // a senha real fica só no Code.gs, nunca neste arquivo (que qualquer pessoa consegue ler).
   DEMO_SENHA_PRESIDENTE: 'demo',
+  // nome de verdade de alguns usuários de exemplo, só pra demonstrar o
+  // indicador "seu nome está nesse grupo" sem precisar de servidor
   DEMO_NOMES: { aluno01: 'Arthur Severiano dos Santos Pontes', aluno02: 'Clara Sofia da Silva Oliveira', aluno05: 'Emilly Pinheiro da Cruz' },
 };
+
+/* =====================================================================
+   DADOS FIXOS: turma, disciplinas, eixos
+   ===================================================================== */
+// SUBGRUPOS, TUTORIAS e EIXOS (abaixo) começam com os valores padrão deste
+// semestre, mas são "let" (não "const") de propósito: depois de "Encerrar
+// Semestre" (aba Discentes), o presidente pode salvar novos valores, que
+// ficam guardados no servidor (aba "Configuracao") e chegam pra todo mundo
+// pela sincronização normal — ver aplicarConfiguracao() mais abaixo. Sem
+// nada salvo ainda, todo mundo continua vendo exatamente estes valores.
 let SUBGRUPOS = {
   A: ['Gabriel Parente Bernardes', 'Italo Kristiano de Andrade Silva Júnior', 'Silvano Carvalho da Costa Filho', 'Thiago Pinheiro da Silva', 'Victor Fernando Xavier Laurindo da Silva'],
   B: ['Bianca Rafaela Farias da Silva', 'Emilly Pinheiro da Cruz', 'João Lucas Moita de Sousa', 'Vitor Saymon Nascimento Ruberto'],
   C: ['Arthur Severiano dos Santos Pontes', 'Clara Sofia da Silva Oliveira', 'Gabriella Cláudia Figueiredo Melo', 'Luís Gustavo de Oliveira Costa'],
   D: ['Alexandre Carvalho Leal Correa', 'Cristhian Buzzi Camargo Cordeiro', 'Norma Vitória da Silva Fialho', 'Vanderson Mello Tavares da Silva'],
 };
+// Divisão de cada subgrupo A-D em duas metades (A1/A2 ... D1/D2), usada só
+// em alguns rodízios de Habilidades Profissionais. Em vez de pedir isso
+// separadamente no assistente de "Encerrar Semestre", é calculada sozinha a
+// partir de SUBGRUPOS — metade (arredondada pra baixo) fica no "1", o resto
+// no "2" — então sempre que SUBGRUPOS mudar, DIVISOES acompanha.
 function derivarDivisoes(subgrupos) {
   const out = {};
-  ['A', 'B', 'C', 'D'].forEach(k => {
+  Object.keys(subgrupos || {}).forEach(k => {
     const lista = subgrupos[k] || [];
     const meio = Math.floor(lista.length / 2);
     out[k + '1'] = lista.slice(0, meio);
@@ -630,60 +787,116 @@ function derivarDivisoes(subgrupos) {
   return out;
 }
 let DIVISOES = derivarDivisoes(SUBGRUPOS);
+// Grupos da tutoria: T1 e T2 (cada um com seu tutor). Não são os subgrupos A-D.
 let TUTORIAS = {
   T1: ['Arthur Severiano dos Santos Pontes', 'Clara Sofia da Silva Oliveira', 'Emilly Pinheiro da Cruz', 'Gabriella Cláudia Figueiredo Melo', 'João Lucas Moita de Sousa', 'Thiago Pinheiro da Silva', 'Vanderson Mello Tavares da Silva', 'Vitor Saymon Nascimento Ruberto'],
   T2: ['Alexandre Carvalho Leal Correa', 'Bianca Rafaela Farias da Silva', 'Cristhian Buzzi Camargo Cordeiro', 'Gabriel Parente Bernardes', 'Italo Kristiano de Andrade Silva Júnior', 'Luís Gustavo de Oliveira Costa', 'Norma Vitória da Silva Fialho', 'Silvano Carvalho da Costa Filho', 'Victor Fernando Xavier Laurindo da Silva'],
 };
-const GROUP_OPTIONS_TUTORIA = [
-  { label: 'Grupos de tutoria', items: ['T1', 'T2'] },
+// Pares de subgrupos que costumam juntar (ex.: "A&D"). Editável na aba
+// Configurações — por isso "let".
+let SUBGRUPOS_JUNTOS = ['A&D', 'B&C'];
+const groupOptionsTutoria = () => [
+  { label: 'Grupos de tutoria', items: Object.keys(TUTORIAS) },
   { label: 'Turma toda', items: ['TODOS'] },
 ];
-const GROUP_OPTIONS = [
-  { label: 'Turma toda', items: ['TODOS'] },
-  { label: 'Subgrupos', items: ['A', 'B', 'C', 'D'] },
-  { label: 'Subgrupos juntos', items: ['A&D', 'B&C'] },
-  { label: 'Divisões dos subgrupos', items: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'D1', 'D2'] },
-];
+// As opções de grupo acompanham os subgrupos que existem agora (a aba
+// Configurações deixa criar/remover subgrupos), então são calculadas na hora.
+const groupOptions = () => {
+  const ks = Object.keys(SUBGRUPOS);
+  const juntos = SUBGRUPOS_JUNTOS.filter(j => j.indexOf('&') > 0 && j.split('&').every(x => SUBGRUPOS[x]));
+  const out = [{ label: 'Turma toda', items: ['TODOS'] }, { label: 'Subgrupos', items: ks }];
+  if (juntos.length) out.push({ label: 'Subgrupos juntos', items: juntos });
+  out.push({ label: 'Divisões dos subgrupos', items: ks.flatMap(k => [k + '1', k + '2']) });
+  return out;
+};
 const DISC_TUTORIA = 'Tutoria';
 const DISC_MORFO = 'Morfofuncional';
 const DISC_HAB = 'Habilidades Profissionais';
 const DISC_GIESC = 'Gestão, Integração, Ensino, Serviço e Comunidade';
 const DISC_GIESC_ABBR = 'GIESC';
-const DISCIPLINAS = [DISC_TUTORIA, DISC_MORFO, DISC_HAB, DISC_GIESC];
+const DISC_FERIADO = 'Feriado';
+const DISCIPLINAS_BASE = [DISC_TUTORIA, DISC_MORFO, DISC_HAB, DISC_GIESC];
+// Lista viva: começa com as 4 fixas e ganha as que o presidente criar na aba
+// Configurações. É alterada "no lugar" (splice) para que todo o código que já
+// usa DISCIPLINAS passe a enxergar as novas sem precisar mudar.
+const DISCIPLINAS = DISCIPLINAS_BASE.slice();
+let DISC_EXTRAS = []; // disciplinas criadas pelo presidente: [{ nome }]
+// Eixos de Habilidades Profissionais do semestre atual — também "let" (ver
+// comentário de SUBGRUPOS acima). É isto que o assistente de "Encerrar
+// Semestre" chama de "novas disciplinas": os temas que giram a cada
+// semestre, diferente de Tutoria/Morfofuncional/HP/GIESC, que são fixos.
 let EIXOS = ['Cardiologia', 'Pneumologia', 'Ginecologia', 'Obstetrícia', 'Endocrinologia', 'Terapêutica Médica'];
+
+// Mesmas listas usadas no servidor (Code.gs) pra validar uma nota — precisam
+// bater exatamente, senão o navegador aceita (ou recusa) algo diferente do
+// que o servidor aceitaria.
 const TIPOS_AVALIACAO = ['Somativa', 'Formativa', 'Completa'];
 const NOTAS_MAXIMAS_VALIDAS = [10, 6, 5, 4];
+// Módulo (texto livre, ex.: "Problema 3") é pedido só nessas disciplinas —
+// e mesmo nelas, não é pedido numa nota "Completa" (nota final da
+// disciplina, que não é de um módulo específico).
 const DISCIPLINAS_COM_MODULO = [DISC_TUTORIA, DISC_MORFO];
 const rotuloTipoAvaliacao = t => t === 'Completa' ? 'Nota Completa da Disciplina' : (t === 'Formativa' ? 'Nota Formativa' : 'Nota Somativa');
 const precisaModuloAvaliacao = (disciplina, tipo) => DISCIPLINAS_COM_MODULO.indexOf(disciplina) >= 0 && tipo !== 'Completa';
-const DISC_CORES = {
-  [DISC_TUTORIA]: '#fff699',
-  [DISC_MORFO]: '#b6eea7',
-  [DISC_GIESC]: '#e9ed98',
+
+// Cor e ícone de cada categoria. A chave é a mesma de catKey(): 'disc:Tutoria',
+// 'eixo:Cardiologia'... Os valores abaixo são os padrões; a aba Configurações
+// guarda só o que o presidente mudou (config.cores / config.icones).
+const CORES_PADRAO = {
+  ['disc:' + DISC_TUTORIA]: '#fff699',
+  ['disc:' + DISC_MORFO]: '#b6eea7',
+  ['disc:' + DISC_GIESC]: '#e9ed98',
+  ['disc:' + DISC_FERIADO]: '#f7b6c8',
+  'eixo:Pneumologia': '#b7e7f3',
+  'eixo:Cardiologia': '#faada5',
+  'eixo:Endocrinologia': '#d2c09a',
+  'eixo:Ginecologia': '#ffbdfb',
+  'eixo:Obstetrícia': '#ffb8cc',
+  'eixo:Terapêutica Médica': '#d9d9d9',
 };
-const EIXO_CORES = {
-  Pneumologia: '#b7e7f3',
-  Cardiologia: '#faada5',
-  Endocrinologia: '#d2c09a',
-  Ginecologia: '#ffbdfb',
-  Obstetrícia: '#ffb8cc',
-  'Terapêutica Médica': '#d9d9d9',
+const ICONES_PADRAO = {
+  ['disc:' + DISC_TUTORIA]: 'users',
+  ['disc:' + DISC_MORFO]: 'activity',
+  ['disc:' + DISC_GIESC]: 'globe',
+  ['disc:' + DISC_FERIADO]: 'flag',
+  'eixo:Pneumologia': 'wind',
+  'eixo:Cardiologia': 'heart',
+  'eixo:Endocrinologia': 'droplet',
+  'eixo:Ginecologia': 'smile',
+  'eixo:Obstetrícia': 'smile',
+  'eixo:Terapêutica Médica': 'pill',
 };
+let CORES = Object.assign({}, CORES_PADRAO);
+let ICONES = Object.assign({}, ICONES_PADRAO);
+const COR_NEUTRA = '#d9d9d9';
+// Chave de categoria de um evento: um eixo (dentro de Habilidades) ou a
+// disciplina em si (fora de Habilidades). Feriado é uma categoria própria.
 const catKey = e => e.disciplina === DISC_HAB ? 'eixo:' + e.eixo : 'disc:' + e.disciplina;
-const catColorOf = key => key.slice(0, 5) === 'eixo:' ? (EIXO_CORES[key.slice(5)] || '#d9d9d9') : (DISC_CORES[key.slice(5)] || '#d9d9d9');
+const catColorOf = key => CORES[key] || COR_NEUTRA;
+const catIconOf = key => ICONES[key] || '';
+const catIcon = (key, size = 13) => { const n = catIconOf(key); return n && ICONS[n] ? icon(n, size) : ''; };
+// Escurece uma cor hex por um fator (0–1), para servir de "tinta" de
+// contraste (borda, texto, ícone) sobre o fundo claro da própria cor.
 function darken(hex, factor) {
   const h = String(hex).replace('#', '');
   const n = c => Math.max(0, Math.min(255, Math.round(parseInt(h.substr(c, 2), 16) * factor)));
   return '#' + [0, 2, 4].map(n).map(v => v.toString(16).padStart(2, '0')).join('');
 }
 const catStyle = key => { const bg = catColorOf(key); return `--c:${darken(bg, 0.5)};--cb:${bg}`; };
+// Lista de categorias para a legenda, na ordem em que aparecem. É uma
+// função (não mais uma lista fixa) porque EIXOS pode mudar depois de
+// "Encerrar Semestre" — assim ela sempre reflete os eixos atuais.
 const categorias = () => [
   { key: 'disc:' + DISC_TUTORIA, label: 'Tutoria' },
   { key: 'disc:' + DISC_MORFO, label: 'Morfofuncional' },
   { key: 'disc:' + DISC_GIESC, label: 'GIESC' },
+  ...DISC_EXTRAS.map(d => ({ key: 'disc:' + d.nome, label: d.nome })),
   ...EIXOS.map(x => ({ key: 'eixo:' + x, label: x })),
+  { key: 'disc:' + DISC_FERIADO, label: 'Feriado' },
 ];
-const LOCAIS = [
+
+// Locais mais usados (o formulário deixa digitar qualquer outro em "Outros").
+const LOCAIS_PADRAO = [
   'Tutoria C1 / UEPA',
   'Tutoria C2 / UEPA',
   'Hospital Regional do Baixo Amazonas',
@@ -693,11 +906,26 @@ const LOCAIS = [
   'Conferência 2 / UEPA',
   'Sala de Ambulatórios / UEPA',
 ];
-const DOCENTES_POR_DISCIPLINA = {
+// Lista viva (alterada no lugar pela aba Configurações).
+const LOCAIS = LOCAIS_PADRAO.slice();
+// Docentes sugeridos por disciplina (aparecem primeiro na lista do campo
+// Docente/Tutor(a); GIESC fica de fora de propósito — os nomes são
+// preenchidos à mão pelo presidente).
+const DOCENTES_PADRAO = {
   [DISC_TUTORIA]: ['José Alexandre Neto', 'Carlos Alberto Sinimbú'],
   [DISC_MORFO]: ['Juarez de Sousa', 'Christian Diniz de Lima', 'Antônio Quaresma da Silva', 'Daniel Berreta Moreira'],
   [DISC_HAB]: ['José Alexandre Neto', 'Carlos Alberto Sinimbú', 'Mariana Neves Leite', 'Hélio Cabral da Silva', 'Andrea Leal Novaes', 'Valter Pinheiro Sinimbú'],
 };
+// Lista viva: o que o presidente salvar em Configurações substitui, por
+// disciplina, a sugestão padrão acima.
+const DOCENTES_POR_DISCIPLINA = {};
+Object.keys(DOCENTES_PADRAO).forEach(k => { DOCENTES_POR_DISCIPLINA[k] = DOCENTES_PADRAO[k].slice(); });
+// Endereço do Google Apps Script que recebe os arquivos enviados (Drive) e
+// serve o calendário assinável. Vem de Configurações; vazio = sem envio direto.
+let UPLOAD_URL = CONFIG.UPLOAD_URL || '';
+// Sugestões de docente por EIXO de Habilidades Profissionais (opcional,
+// preenchido no assistente de "Encerrar Semestre") — somadas às sugestões
+// fixas de DOCENTES_POR_DISCIPLINA[DISC_HAB] acima, nunca no lugar delas.
 let DOCENTES_EIXOS = {};
 function docentesFor(disc) {
   const curada = DOCENTES_POR_DISCIPLINA[disc] || [];
@@ -705,24 +933,72 @@ function docentesFor(disc) {
   const usados = state.events.map(x => x.docente).filter(Boolean);
   return [...new Set(curada.concat(extrasEixo).concat(usados))];
 }
+
+// Aplica a configuração do semestre atual (vinda do servidor, ou ainda
+// local no modo demonstração) sobre as variáveis acima. Chamada sempre que
+// a sincronização traz um "config" novo (ver sync()) — sem isso ainda ter
+// sido salvo nenhuma vez, cfg vem vazio e os valores padrão continuam.
+let CFG_RAW = {}; // última configuração vinda do servidor (ou salva aqui), do jeito que está guardada
 function aplicarConfiguracao(cfg) {
   if (!cfg || typeof cfg !== 'object') return;
+  CFG_RAW = Object.assign({}, cfg);
   if (Array.isArray(cfg.eixos) && cfg.eixos.length) EIXOS = cfg.eixos;
   if (cfg.docentesEixos && typeof cfg.docentesEixos === 'object') DOCENTES_EIXOS = cfg.docentesEixos;
   if (cfg.tutorias && Array.isArray(cfg.tutorias.T1) && Array.isArray(cfg.tutorias.T2)) TUTORIAS = cfg.tutorias;
-  if (cfg.subgrupos && ['A', 'B', 'C', 'D'].every(k => Array.isArray(cfg.subgrupos[k]))) {
+  if (cfg.subgrupos && typeof cfg.subgrupos === 'object' && Object.keys(cfg.subgrupos).length && Object.keys(cfg.subgrupos).every(k => Array.isArray(cfg.subgrupos[k]))) {
     SUBGRUPOS = cfg.subgrupos;
     DIVISOES = derivarDivisoes(SUBGRUPOS);
-    TODOS_ALFABETICA = ['A', 'B', 'C', 'D'].flatMap(x => SUBGRUPOS[x]).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   }
+  TODOS_ALFABETICA = calcTodos();
+  if (Array.isArray(cfg.subgruposJuntos)) SUBGRUPOS_JUNTOS = cfg.subgruposJuntos;
+
+  // Disciplinas criadas pelo presidente (as 4 fixas nunca saem da lista).
+  DISC_EXTRAS = Array.isArray(cfg.disciplinasExtras)
+    ? cfg.disciplinasExtras.map(d => ({ nome: String((d && d.nome) || d || '').trim() })).filter(d => d.nome && DISCIPLINAS_BASE.indexOf(d.nome) < 0 && d.nome !== DISC_FERIADO)
+    : [];
+  DISCIPLINAS.length = 0;
+  DISCIPLINAS_BASE.concat(DISC_EXTRAS.map(d => d.nome)).forEach(n => { if (DISCIPLINAS.indexOf(n) < 0) DISCIPLINAS.push(n); });
+
+  // Cores e ícones: padrão + o que o presidente alterou.
+  CORES = Object.assign({}, CORES_PADRAO, (cfg.cores && typeof cfg.cores === 'object') ? cfg.cores : {});
+  ICONES = Object.assign({}, ICONES_PADRAO, (cfg.icones && typeof cfg.icones === 'object') ? cfg.icones : {});
+
+  // Locais e professores (listas vivas, trocadas no lugar).
+  LOCAIS.length = 0;
+  (Array.isArray(cfg.locais) ? cfg.locais : LOCAIS_PADRAO).forEach(l => LOCAIS.push(l));
+  Object.keys(DOCENTES_POR_DISCIPLINA).forEach(k => { delete DOCENTES_POR_DISCIPLINA[k]; });
+  Object.keys(DOCENTES_PADRAO).forEach(k => { DOCENTES_POR_DISCIPLINA[k] = DOCENTES_PADRAO[k].slice(); });
+  if (cfg.docentesDisc && typeof cfg.docentesDisc === 'object') {
+    Object.keys(cfg.docentesDisc).forEach(k => { if (Array.isArray(cfg.docentesDisc[k])) DOCENTES_POR_DISCIPLINA[k] = cfg.docentesDisc[k]; });
+  }
+  UPLOAD_URL = typeof cfg.uploadUrl === 'string' ? cfg.uploadUrl : (CONFIG.UPLOAD_URL || '');
 }
+
+// Foto da configuração atual, no mesmo formato que o servidor guarda
+// (config/atual). Usada para o cache offline e para comparar mudanças.
+function configAtual() {
+  const cores = {}, icones = {};
+  Object.keys(CORES).forEach(k => { if (CORES[k] !== CORES_PADRAO[k]) cores[k] = CORES[k]; });
+  Object.keys(ICONES).forEach(k => { if (ICONES[k] !== ICONES_PADRAO[k]) icones[k] = ICONES[k]; });
+  return {
+    eixos: EIXOS, docentesEixos: DOCENTES_EIXOS, tutorias: TUTORIAS, subgrupos: SUBGRUPOS, subgruposJuntos: SUBGRUPOS_JUNTOS,
+    disciplinasExtras: DISC_EXTRAS, cores, icones, locais: LOCAIS.slice(), docentesDisc: DOCENTES_POR_DISCIPLINA, uploadUrl: UPLOAD_URL,
+  };
+}
+
+/* =====================================================================
+   ARQUIVOS DA TURMA
+   ===================================================================== */
 const TIPOS_DOCUMENTO = ['Roteiro', 'Slide', 'Relatório', 'Site', 'Livro', 'Link de Livro'];
+// Tipos que são sempre um link (nunca um arquivo enviado do computador)
 const TIPOS_SO_LINK = ['Site', 'Link de Livro'];
 const MAX_OPCOES_ENQUETE = 8;
 const CATEGORIAS_DATA = ['Provas', 'Prazos', 'Outras'];
 const CORES_DATA = { Provas: '#ffb3b3', Prazos: '#ffd699', Outras: '#c7d2fe' };
 const arqUid = () => 'a' + uid();
 
+// Mesma lógica do servidor (linkPdf_ em Code.gs): reconhece um link de
+// Google Docs/Slides/Planilhas e devolve o link de exportação em PDF.
 function linkPdfLocal(link) {
   const doc = String(link || '').match(/docs\.google\.com\/document\/d\/([\w-]+)/);
   if (doc) return 'https://docs.google.com/document/d/' + doc[1] + '/export?format=pdf';
@@ -732,6 +1008,8 @@ function linkPdfLocal(link) {
   if (sheet) return 'https://docs.google.com/spreadsheets/d/' + sheet[1] + '/export?format=pdf';
   return '';
 }
+// Só usada no modo demonstração (sem Drive de verdade): calcula os mesmos
+// três campos que o servidor calcularia (downloadUrl/pdfUrl/abrirUrl).
 function enriquecerArquivoLocal(a) {
   if (a.origem === 'upload' && a.dataUrl) {
     a.downloadUrl = a.dataUrl;
@@ -744,8 +1022,9 @@ function enriquecerArquivoLocal(a) {
   }
   return a;
 }
+// Os dois momentos de cada tutoria (campo "tutoriaTipo" na planilha)
 const TUTORIA_MOMENTOS = ['Abertura', 'Fechamento'];
-const MOMENTO_ANTIGO = { T1: 'Abertura', T2: 'Fechamento' };
+const MOMENTO_ANTIGO = { T1: 'Abertura', T2: 'Fechamento' }; // eventos salvos antes desta mudança
 
 const PERIODS = [
   { k: 'manha', nome: 'Manhã', hint: 'até 12h', icon: 'sun', def: ['08:00', '12:00'] },
@@ -753,13 +1032,20 @@ const PERIODS = [
   { k: 'noite', nome: 'Noite', hint: 'após 18h', icon: 'moon', def: ['19:00', '21:00'] },
 ];
 const WD_SHORT = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
-const DIA_LARGO = 2;
-const DIA_LARGO_FR = 1.5;
+// Coluna mais larga na grade semanal (0 = segunda ... 6 = domingo). Por
+// padrão é quarta-feira, que costuma ter mais rodízios. Para usar outro dia
+// ou outra proporção, troque os dois valores abaixo.
+const DIA_LARGO = 2; // 2 = quarta-feira
+const DIA_LARGO_FR = 1.5; // 1 = mesma largura dos demais dias; 1.5 = 50% mais largo
 const WD_LONG = ['segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado', 'domingo'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const MES_ABR = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 const FIELDS = ['id', 'disciplina', 'tutoriaTipo', 'eixo', 'titulo', 'data', 'inicio', 'fim', 'local', 'docente', 'roteiros', 'grupo', 'discentes', 'observacoes', 'atualizadoEm', 'cancelado'];
+
+/* =====================================================================
+   UTILITÁRIOS
+   ===================================================================== */
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = n => String(n).padStart(2, '0');
@@ -822,7 +1108,37 @@ const ICONS = {
   help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.82 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
   check: '<polyline points="20 6 9 17 4 12"/>',
   share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/>',
+  book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  stethoscope: '<path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6 6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/>',
+  flask: '<path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/>',
+  microscope: '<path d="M6 18h8"/><path d="M3 22h18"/><path d="M14 22a7 7 0 1 0 0-14h-1"/><path d="M9 14h2"/><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"/>',
+  pill: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
+  syringe: '<path d="m18 2 4 4"/><path d="m17 7 3-3"/><path d="M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5"/><path d="m9 11 4 4"/><path d="m5 19-3 3"/><path d="m14 4 6 6"/>',
+  wind: '<path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/>',
+  droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+  smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  graduation: '<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/>',
+  home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+  briefcase: '<rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+  zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+  eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  cloudUp: '<path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/>',
 };
+// Ícones que o presidente pode escolher para cada disciplina/eixo.
+const ICONES_ESCOLHA = [
+  ['book', 'Livro'], ['users', 'Grupo'], ['heart', 'Coração'], ['activity', 'Batimentos'], ['stethoscope', 'Estetoscópio'],
+  ['flask', 'Laboratório'], ['microscope', 'Microscópio'], ['pill', 'Remédio'], ['syringe', 'Seringa'], ['wind', 'Pulmões/ar'],
+  ['droplet', 'Gota'], ['smile', 'Rosto'], ['shield', 'Proteção'], ['graduation', 'Formatura'], ['globe', 'Comunidade'],
+  ['flag', 'Bandeira'], ['home', 'Casa'], ['briefcase', 'Maleta'], ['zap', 'Raio'], ['eye', 'Olho'],
+  ['target', 'Alvo'], ['star', 'Estrela'], ['mic', 'Microfone'], ['bell', 'Sino'], ['folder', 'Pasta'],
+];
 const icon = (n, s = 18, fill = false) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
 
 function linkify(raw) {
@@ -845,6 +1161,10 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem armazenamento */ } },
   del(k) { try { localStorage.removeItem(k); } catch (e) { /* sem armazenamento */ } },
 };
+
+/* ---------- tema claro/escuro ---------- */
+// Preferência salva vence; sem preferência salva, segue o tema do sistema.
+// A cada clique no botão, passa a ser uma escolha explícita (guardada).
 function temaEfetivo() {
   const salvo = store.get('cron.tema', null);
   if (salvo === 'light' || salvo === 'dark') return salvo;
@@ -863,7 +1183,14 @@ aplicarTema();
 if (window.matchMedia) {
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (store.get('cron.tema', null) === null) aplicarTema(); });
 }
-let TODOS_ALFABETICA = ['A', 'B', 'C', 'D'].flatMap(x => SUBGRUPOS[x]).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+/* =====================================================================
+   REGRAS DE GRUPO E DISCENTES
+   ===================================================================== */
+// Turma toda: uma lista única, todo mundo junto em ordem alfabética — nunca
+// separada por subgrupo ou por T1/T2, mesmo na Tutoria.
+const calcTodos = () => [...new Set(Object.keys(SUBGRUPOS).flatMap(x => SUBGRUPOS[x]))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+let TODOS_ALFABETICA = calcTodos();
 
 function groupBlocks(k, disc) {
   const sub = x => ({ label: x, title: 'Subgrupo ' + x, names: SUBGRUPOS[x] || [] });
@@ -884,7 +1211,7 @@ function grupoLabel(k) {
   if (DIVISOES[k]) return 'Divisão ' + k;
   return 'Subgrupo ' + k;
 }
-const groupOptionsFor = disc => disc === DISC_TUTORIA ? GROUP_OPTIONS_TUTORIA : GROUP_OPTIONS;
+const groupOptionsFor = disc => disc === DISC_TUTORIA ? groupOptionsTutoria() : groupOptions();
 
 function discShort(e) {
   if (e.disciplina === DISC_TUTORIA) return 'Tutoria' + (e.tutoriaTipo ? ' · ' + e.tutoriaTipo : '');
@@ -911,7 +1238,8 @@ function weekShort(mon) {
 }
 
 function suggestMorfoDocente(dateISO) {
-  const list = CONFIG.DOCENTES_MORFO;
+  const rod = DOCENTES_POR_DISCIPLINA[DISC_MORFO];
+  const list = rod && rod.length ? rod : CONFIG.DOCENTES_MORFO;
   const mon = iso(mondayOf(parseISO(dateISO || iso(new Date()))));
   const morf = state.events.filter(e => e.disciplina === DISC_MORFO && list.indexOf(e.docente) >= 0);
   const mesmaSemana = morf.find(e => iso(mondayOf(parseISO(e.data))) === mon);
@@ -919,18 +1247,37 @@ function suggestMorfoDocente(dateISO) {
   const anterior = morf.filter(e => e.data < mon).sort(cmpEv).pop();
   return anterior ? list[(list.indexOf(anterior.docente) + 1) % list.length] : list[0];
 }
+
+/* =====================================================================
+   BACKEND: Firebase (Firestore + Cloud Functions) ou navegador (demonstração)
+   ===================================================================== */
 class ApiError extends Error { constructor(msg, code) { super(msg); this.code = code || ''; } }
+
+// Espera o <script type="module"> do Firebase (no <head>) terminar de
+// carregar — na prática isso já aconteceu bem antes de qualquer método do
+// Remote ser chamado (o módulo roda enquanto a página ainda está sendo
+// lida), mas esta espera existe como rede de segurança.
 function waitFirebase() {
   if (window.Firebase) return Promise.resolve(window.Firebase);
   return new Promise(res => window.addEventListener('firebase-ready', () => res(window.Firebase), { once: true }));
 }
 const FB = () => window.Firebase;
+
+// Converte qualquer erro do Firebase (Firestore, Auth ou Cloud Functions)
+// no mesmo ApiError que o resto do site já sabe tratar — handleApiError()
+// desloga sozinho quando o code é 'AUTH', exatamente como antes.
 function toApiError(err) {
   const code = String((err && err.code) || '');
   const auth = code.indexOf('permission-denied') >= 0 || code.indexOf('unauthenticated') >= 0 || code === 'permission-denied';
   const msg = (err && err.message) ? String(err.message).replace(/^Firebase:\s*/, '').replace(/\s*\(\w[\w-]*\/[\w-]+\)\.?$/, '') : 'Erro no servidor.';
   return new ApiError(auth ? 'Sessão expirada. Entre novamente.' : msg, auth ? 'AUTH' : '');
 }
+
+// Sem Cloud Functions neste projeto (por escolha, pra não exigir o plano
+// Blaze/cartão de crédito): tudo é gravação/leitura direta no Firestore
+// abaixo, autorizada pelas regras em firestore.rules.
+
+/* ---------- utilidades de leitura/gravação do Firestore ---------- */
 function colecaoRef(nome) { return FB().collection(FB().db, nome); }
 function docRef(nome, id) { return FB().doc(FB().db, nome, id); }
 async function pegarTodos(nomeColecao) {
@@ -941,6 +1288,11 @@ async function pegarOnde(nomeColecao, campo, valor) {
   const snap = await FB().getDocs(FB().query(colecaoRef(nomeColecao), FB().where(campo, '==', valor)));
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
+
+/* ---------- Notificações disparadas pelo presidente (mural/evento) ----------
+   Sem Cloud Functions: é o próprio navegador do presidente que calcula quem
+   precisa ser avisado e grava em notificacoes/{usuario}/itens — autorizado
+   pela regra "allow create: if presidente() || dono(usuario)". */
 async function notificarUsuario(usuario, tipo, titulo, corpo, refId) {
   try {
     await FB().addDoc(FB().collection(FB().db, 'notificacoes', usuario, 'itens'), {
@@ -952,6 +1304,8 @@ async function notificarTodosDiscentes(tipo, titulo, corpo, refId) {
   const usuarios = await pegarTodos('usuarios');
   await Promise.all(usuarios.filter(u => u.id !== 'presidente').map(u => notificarUsuario(u.id, tipo, titulo, corpo, refId)));
 }
+// Mesma lógica de "estouNesseEvento" (mais abaixo no arquivo), só que
+// checando TODOS os discentes de uma vez, não só quem está logado agora.
 function nomesCitadosEm(discentesTexto) {
   return String(discentesTexto || '').split('\n').map(linha => {
     const m = linha.match(/^\s*\d+\s*\|\s*(.+?)\s*$/);
@@ -972,7 +1326,9 @@ async function notificarEventoAlterado(evento, titulo, corpo) {
   const publico = Array.from(new Set([...seguidores, ...citados]));
   await Promise.all(publico.map(u => notificarUsuario(u, 'evento', titulo, corpo, evento.id)));
 }
-
+// Hash SHA-256 (Web Crypto, nativo do navegador) — usado pra conferir a
+// segunda senha da aba Notas sem nunca mandar a senha de ninguém pro
+// Firestore (só o hash fica salvo em usuarios/{usuario}.senhaNotasHash).
 async function sha256Hex(texto) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(texto == null ? '' : texto)));
   return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -980,6 +1336,8 @@ async function sha256Hex(texto) {
 function uidAleatorio() {
   return (crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(16) + Math.random().toString(16).slice(2)));
 }
+// Apaga todos os documentos de uma coleção, em lotes de até 450 (limite do
+// Firestore é 500 operações por batch) — usada só em "Encerrar Semestre".
 async function apagarColecaoInteira(nomeColecao) {
   const snap = await FB().getDocs(colecaoRef(nomeColecao));
   const docs = snap.docs;
@@ -990,6 +1348,10 @@ async function apagarColecaoInteira(nomeColecao) {
     await batch.commit();
   }
 }
+
+// Mesma lógica de enriquecerArquivo_/linkPdf_ do Code.gs, mas calculando o
+// link de abrir/baixar a partir da URL do Firebase Storage (upload) ou do
+// link informado (Google Docs/Slides/Planilhas, site, link de livro).
 function linkPdfDeLink(link) {
   const doc = String(link || '').match(/docs\.google\.com\/document\/d\/([\w-]+)/);
   if (doc) return 'https://docs.google.com/document/d/' + doc[1] + '/export?format=pdf';
@@ -1002,7 +1364,7 @@ function linkPdfDeLink(link) {
 function enriquecerArquivoFs(o) {
   if (o.origem === 'upload' && o.downloadUrl) {
     o.pdfUrl = o.mimeType === 'application/pdf' ? o.downloadUrl : '';
-    o.abrirUrl = o.downloadUrl;
+    o.abrirUrl = o.viewUrl || o.downloadUrl;
   } else {
     o.downloadUrl = '';
     o.pdfUrl = linkPdfDeLink(o.link) || '';
@@ -1010,6 +1372,10 @@ function enriquecerArquivoFs(o) {
   }
   return o;
 }
+
+// Monta o array "mural" exatamente como readMural_ (Code.gs) montava: cada
+// aviso ganha lidoPor/votos/meuVoto/votantes a partir das coleções
+// muralLido/muralVotos (o equivalente às antigas abas MuralLido/MuralVotos).
 async function montarMural(usuarioAtual) {
   const [avisos, lidos, votosTd] = await Promise.all([pegarTodos('mural'), pegarTodos('muralLido'), pegarTodos('muralVotos')]);
   const lidoPorAviso = {}, votosPorAviso = {};
@@ -1031,6 +1397,13 @@ async function montarMural(usuarioAtual) {
     };
   }).sort((a, b) => (b.criadoEm || '').localeCompare(a.criadoEm || ''));
 }
+
+// Senha do presidente — fixa. O discente não tem senha nenhuma (só digita o
+// usuário). SEM Firebase Authentication neste projeto (por escolha do
+// presidente): o Firestore fica com leitura/escrita abertas (ver
+// firestore.rules) e quem está "logado" é controlado só pelo navegador de
+// cada um (guardado em localStorage) — não existe mais nenhuma verificação
+// do lado do servidor de quem é quem.
 const SENHA_PRESIDENTE = '23b23b';
 
 const Remote = {
@@ -1052,11 +1425,19 @@ const Remote = {
   async sync(usuario, v, va, vm, vd, vav, vdi, vc) {
     await waitFirebase();
     try {
+      // Sem Cloud Functions, não existe mais nada atualizando um contador de
+      // versão central (era isso que decidia "mudou, vale a pena buscar de
+      // novo?"). Mais simples e confiável: busca tudo de novo a cada sync —
+      // o volume de dados de uma turma é pequeno, o custo disso é mínimo.
       const agora = String(Date.now());
       const out = {
         version: agora, versionArq: agora, versionMural: agora, versionDatas: agora, versionConfig: agora,
         serverTime: new Date().toISOString(), appUrl: '',
       };
+
+      // Cada tarefa é rotulada com o nome da coleção, pra se alguma falhar
+      // (ex.: permission-denied) o Console mostrar exatamente qual foi —
+      // em vez de um erro genérico que não diz onde a regra bloqueou.
       const marcar = (rotulo, promessa) => promessa.catch(err => {
         console.error('[sync:' + rotulo + ']', (err && err.code) || '', (err && err.message) || err);
         throw err;
@@ -1067,7 +1448,7 @@ const Remote = {
         marcar('arquivos', pegarTodos('arquivos')).then(r => { out.arquivos = r.map(enriquecerArquivoFs); }),
         marcar('mural', montarMural(usuario)).then(r => { out.mural = r; }),
         marcar('datasImportantes', pegarTodos('datasImportantes')).then(r => { out.datas = r.sort((a, b) => a.data.localeCompare(b.data)); }),
-        marcar('config', pegarTodos('config')).then(r => { const cfg = {}; r.forEach(c => { cfg[c.id] = c.valor; }); out.config = cfg; }),
+        marcar('config', pegarTodos('config')).then(r => { const cfg = {}; r.forEach(c => { if (c.id === 'atual') Object.assign(cfg, c); }); delete cfg.id; out.config = cfg; }),
       ];
       if (usuario) {
         tarefas.push(marcar('acompanhados', pegarOnde('acompanhados', 'usuario', String(usuario).toLowerCase())).then(r => { out.followed = r.map(x => x.eventoId); }));
@@ -1082,14 +1463,7 @@ const Remote = {
         tarefas.push(marcar('avaliacoes', pegarTodos('avaliacoes')).then(r => { out.avaliacoes = r; }));
         tarefas.push(marcar('usuarios(todos)', pegarTodos('usuarios')).then(r => {
           out.discentes = r.filter(u => u.id !== 'presidente').map(u => ({ usuario: u.id, nome: u.nome || '', email: u.email || '', matricula: u.matricula || '', telefone: u.telefone || '', temSenhaNotas: !!u.senhaNotasHash }));
-          const lista = r.filter(u => /^\d{2}-\d{2}$/.test(u.aniversario || '')).map(u => ({ usuario: u.id, nome: u.nome || '', aniversario: u.aniversario }));
-          out.aniversariantes = lista;
-          FB().setDoc(docRef('config', 'aniversariantes'), { lista }, { merge: true }).catch(() => { /* não crítico */ });
         }));
-      } else {
-        tarefas.push(marcar('config/aniversariantes', FB().getDoc(docRef('config', 'aniversariantes'))).then(s => {
-          out.aniversariantes = (s.exists() && Array.isArray(s.data().lista)) ? s.data().lista : [];
-        }).catch(() => { out.aniversariantes = []; }));
       }
       await Promise.all(tarefas);
       return out;
@@ -1122,7 +1496,7 @@ const Remote = {
         if (partes.length) {
           const titulo = cancelouAgora ? 'Evento cancelado' : 'Evento alterado';
           const corpo = (dados.titulo || 'Um evento') + ' — mudou: ' + partes.join(', ') + '.';
-          notificarEventoAlterado({ id, ...dados }, titulo, corpo);
+          notificarEventoAlterado({ id, ...dados }, titulo, corpo); // não espera — não trava a resposta
         }
       }
       return { event: e, version: String(Date.now()) };
@@ -1162,7 +1536,10 @@ const Remote = {
       const novo = !a.id;
       const id = a.id || FB().doc(FB().collection(FB().db, 'arquivos')).id;
       a.enviadoEm = new Date().toISOString();
-      delete a.base64; delete a.id;
+      // Sem Firebase Storage (por escolha): o arquivo em si mora no Google Drive
+      // (enviado pelo Google Script — ver prepararUpload()); aqui só guardamos
+      // os links (downloadUrl/viewUrl/driveId) ou o link colado pelo presidente.
+      delete a.base64; delete a.id; delete a.dataUrl;
       if (!novo) {
         const atual = await FB().getDoc(docRef('arquivos', id));
         a.ordem = (atual.exists() && atual.data().ordem) || String(Date.now());
@@ -1380,11 +1757,22 @@ const Remote = {
       if (!Array.isArray(tutorias.T1) || !tutorias.T1.length || !Array.isArray(tutorias.T2) || !tutorias.T2.length) {
         throw new ApiError('Informe os dois grupos de tutoria (T1 e T2), cada um com pelo menos um discente.');
       }
-      if (!['A', 'B', 'C', 'D'].every(k => Array.isArray(subgrupos[k]) && subgrupos[k].length)) {
-        throw new ApiError('Informe os quatro subgrupos de Habilidades Profissionais (A, B, C e D), cada um com pelo menos um discente.');
+      if (!Object.keys(subgrupos).length || !Object.keys(subgrupos).every(k => Array.isArray(subgrupos[k]) && subgrupos[k].length)) {
+        throw new ApiError('Informe ao menos um subgrupo de Habilidades Profissionais, cada um com pelo menos um discente.');
       }
-      const dadosConfig = { eixos, docentesEixos, tutorias: { T1: tutorias.T1, T2: tutorias.T2 }, subgrupos: { A: subgrupos.A, B: subgrupos.B, C: subgrupos.C, D: subgrupos.D } };
-      await FB().setDoc(docRef('config', 'atual'), dadosConfig, { merge: true });
+      const dadosConfig = { eixos, docentesEixos, tutorias: { T1: tutorias.T1, T2: tutorias.T2 }, subgrupos };
+      // mergeFields (e não merge:true): troca o mapa inteiro — com merge:true, um
+      // subgrupo removido continuaria existindo no servidor.
+      await FB().setDoc(docRef('config', 'atual'), dadosConfig, { mergeFields: Object.keys(dadosConfig) });
+      return { versionConfig: String(Date.now()) };
+    } catch (err) { throw toApiError(err); }
+  },
+  // Grava só os campos informados em config/atual (Configurações).
+  async salvarConfig(token, parcial) {
+    try {
+      await waitFirebase();
+      const dados = parcial || {};
+      await FB().setDoc(docRef('config', 'atual'), dados, { mergeFields: Object.keys(dados) });
       return { versionConfig: String(Date.now()) };
     } catch (err) { throw toApiError(err); }
   },
@@ -1474,6 +1862,10 @@ const Remote = {
   },
 
 };
+
+// Mesma validação de uma avaliação (nota), usada tanto pro lançamento único
+// quanto pelo em lote — espelha limpaAvaliacao_ do Code.gs, pra não validar
+// diferente no modo demonstração e no modo real.
 function limparAvaliacaoLocal(raw) {
   const a = Object.assign({}, raw);
   if (!a.usuario) throw new ApiError('Discente não encontrado.');
@@ -1539,6 +1931,9 @@ const Local = {
     out.notas = (db.notas || []).filter(n => n.usuario === usuario);
     out.aniversariantes = demoAniversariantes();
     out.nomeReal = CONFIG.DEMO_NOMES[usuario] || '';
+    // Discentes e notas lançadas só vão pro presidente — igual ao servidor
+    // de verdade (ver sync_ em Code.gs): discente nenhum recebe a lista de
+    // outros discentes nem as notas de ninguém por aqui.
     if (String(usuario || '').trim().toLowerCase() === 'presidente') {
       out.versionAvaliacoes = db.versionAvaliacoes;
       out.versionDiscentes = db.versionDiscentes;
@@ -1589,10 +1984,14 @@ const Local = {
     if (arquivo.origem === 'link' && !arquivo.link) throw new ApiError('Informe o link.');
     if (arquivo.origem === 'upload') {
       if (!arquivo.id && !arquivo.base64) throw new ApiError('Selecione um arquivo para enviar.');
+      // Modo demonstração: sem Drive de verdade, guarda o próprio arquivo como
+      // data URL — o mesmo base64 que, num servidor real, o Apps Script decodifica.
       if (arquivo.base64) arquivo.dataUrl = 'data:' + (arquivo.mimeType || 'application/octet-stream') + ';base64,' + arquivo.base64;
     }
     const db = this.db();
-    const a = enriquecerArquivoLocal(Object.assign({ nomeOriginal: '', mimeType: '', link: '' }, arquivo, { enviadoEm: new Date().toISOString() }));
+    const existente = arquivo.id ? db.arquivos.find(x => x.id === arquivo.id) : null;
+    const a = enriquecerArquivoLocal(Object.assign({ nomeOriginal: '', mimeType: '', link: '' }, existente && existente.origem === 'upload' && arquivo.origem === 'upload' && !arquivo.base64 ? { dataUrl: existente.dataUrl, nomeOriginal: existente.nomeOriginal, mimeType: existente.mimeType } : {}, arquivo, { enviadoEm: new Date().toISOString() }));
+    delete a.base64;
     const i = a.id ? db.arquivos.findIndex(x => x.id === a.id) : -1;
     if (i >= 0) { a.ordem = db.arquivos[i].ordem; db.arquivos[i] = a; } else { if (!a.id) a.id = arqUid(); a.ordem = String(Date.now()); db.arquivos.push(a); }
     db.versionArq = String(Date.now());
@@ -1664,7 +2063,7 @@ const Local = {
     const opcaoStr = String(opcao);
     const idx = m.votosDetalhe.findIndex(v => v.usuario === usuario && v.opcao === opcaoStr);
     if (idx >= 0) {
-      m.votosDetalhe.splice(idx, 1);
+      m.votosDetalhe.splice(idx, 1); // clicar de novo na mesma opção desmarca o voto
     } else {
       if (m.multiplaEscolha !== 'Sim') m.votosDetalhe = m.votosDetalhe.filter(v => v.usuario !== usuario);
       m.votosDetalhe.push({ usuario, opcao: opcaoStr });
@@ -1778,6 +2177,10 @@ const Local = {
     store.set('cron.demo', db);
     return { versionDiscentes: db.versionDiscentes };
   },
+  // Espelha sessaoTutoria_/salvarObjetivosTutoria_/encerrarSessaoTutoria_ do
+  // Code.gs — mesma validação e o mesmo "achar meu nome no relatório, de
+  // forma tolerante" (tokensDeNome/mesmoNome, já definidos mais abaixo neste
+  // arquivo), pra não se comportar diferente no modo demonstração.
   async tutoriaSessao(usuario, eventoId) {
     const db = this.db();
     if (!db.sessoesTutoria) db.sessoesTutoria = {};
@@ -1818,6 +2221,13 @@ const Local = {
     store.set('cron.demo', db);
     return { ok: true };
   },
+  // Espelham salvarConfiguracaoSemestre_/encerrarSemestre_/listarSemestres_/
+  // lerSemestreArquivado_ do Code.gs. No modo demonstração não há abas de
+  // planilha pra esconder — o "arquivamento" é só uma cópia guardada em
+  // db.semestres — mas o comportamento visível é o mesmo: Eventos, Mural,
+  // Arquivos e Datas Importantes voltam vazios, e as notas (avaliacoes) são
+  // descartadas sem entrar em nenhum lugar que o site volte a mostrar, nem
+  // pro presidente — exatamente como a aba escondida faz no servidor real.
   async salvarConfiguracaoSemestre(token, config) {
     if (token !== 'demo') throw new ApiError('Sessão expirada. Entre novamente.', 'AUTH');
     const cfg = config || {};
@@ -1829,11 +2239,19 @@ const Local = {
     if (!Array.isArray(tutorias.T1) || !tutorias.T1.length || !Array.isArray(tutorias.T2) || !tutorias.T2.length) {
       throw new ApiError('Informe os dois grupos de tutoria (T1 e T2), cada um com pelo menos um discente.');
     }
-    if (!['A', 'B', 'C', 'D'].every(k => Array.isArray(subgrupos[k]) && subgrupos[k].length)) {
-      throw new ApiError('Informe os quatro subgrupos de Habilidades Profissionais (A, B, C e D), cada um com pelo menos um discente.');
+    if (!Object.keys(subgrupos).length || !Object.keys(subgrupos).every(k => Array.isArray(subgrupos[k]) && subgrupos[k].length)) {
+      throw new ApiError('Informe ao menos um subgrupo de Habilidades Profissionais, cada um com pelo menos um discente.');
     }
     const db = this.db();
-    db.config = { eixos, docentesEixos, tutorias: { T1: tutorias.T1, T2: tutorias.T2 }, subgrupos: { A: subgrupos.A, B: subgrupos.B, C: subgrupos.C, D: subgrupos.D } };
+    db.config = Object.assign({}, db.config || {}, { eixos, docentesEixos, tutorias: { T1: tutorias.T1, T2: tutorias.T2 }, subgrupos });
+    db.versionConfig = String(Date.now());
+    store.set('cron.demo', db);
+    return { versionConfig: db.versionConfig };
+  },
+  async salvarConfig(token, parcial) {
+    if (token !== 'demo') throw new ApiError('Sessão expirada. Entre novamente.', 'AUTH');
+    const db = this.db();
+    db.config = Object.assign({}, db.config || {}, parcial || {});
     db.versionConfig = String(Date.now());
     store.set('cron.demo', db);
     return { versionConfig: db.versionConfig };
@@ -1965,6 +2383,10 @@ function seedDemoDatas() {
     mk('Aula inaugural do módulo seguinte', 27, 'Outras'),
   ].sort((a, b) => a.data.localeCompare(b.data));
 }
+
+// Modo demonstração: alguns discentes já "cadastrados" com senha de notas
+// (pra dar pra testar a tela sem precisar abrir a aba Discentes primeiro),
+// e o resto sem senha ainda, igual aconteceria de verdade no começo do uso.
 function seedDemoDiscentes() {
   return CONFIG.DEMO_USERS.map((u, i) => ({
     usuario: u,
@@ -1986,6 +2408,10 @@ function seedDemoAvaliacoes() {
     mk('aluno02', DISC_GIESC, '', 'Formativa', 4, 5),
   ];
 }
+
+/* =====================================================================
+   ESTADO
+   ===================================================================== */
 const state = {
   session: null,
   events: [],
@@ -2025,7 +2451,7 @@ let syncing = false;
 
 const cacheKey = 'cron.cache.' + (IS_DEMO ? 'demo' : 'remote');
 function saveCache() {
-  store.set(cacheKey, { events: state.events, version: state.version, arquivos: state.arquivos, versionArq: state.versionArq, mural: state.mural, versionMural: state.versionMural, datas: state.datas, versionDatas: state.versionDatas, notas: state.notas, aniversariantes: state.aniversariantes, avaliacoes: state.avaliacoes, versionAvaliacoes: state.versionAvaliacoes, discentes: state.discentes, versionDiscentes: state.versionDiscentes, versionConfig: state.versionConfig, config: { eixos: EIXOS, docentesEixos: DOCENTES_EIXOS, tutorias: TUTORIAS, subgrupos: SUBGRUPOS }, user: state.session && state.session.usuario, followed: [...state.followed] });
+  store.set(cacheKey, { events: state.events, version: state.version, arquivos: state.arquivos, versionArq: state.versionArq, mural: state.mural, versionMural: state.versionMural, datas: state.datas, versionDatas: state.versionDatas, notas: state.notas, aniversariantes: state.aniversariantes, avaliacoes: state.avaliacoes, versionAvaliacoes: state.versionAvaliacoes, discentes: state.discentes, versionDiscentes: state.versionDiscentes, versionConfig: state.versionConfig, config: CFG_RAW, user: state.session && state.session.usuario, followed: [...state.followed] });
 }
 function loadCache() {
   const c = store.get(cacheKey);
@@ -2043,6 +2469,8 @@ function loadCache() {
   if (c.config) aplicarConfiguracao(c.config);
   if (state.session && c.user === state.session.usuario) {
     state.followed = new Set(c.followed || []); state.notas = c.notas || [];
+    // Discentes e notas lançadas: só fazem sentido guardados pra reabrir
+    // offline quando quem logou é o presidente (é o único que recebe isso).
     if (state.session.role === 'presidente') {
       state.avaliacoes = c.avaliacoes || [];
       state.versionAvaliacoes = c.versionAvaliacoes || '';
@@ -2050,7 +2478,13 @@ function loadCache() {
       state.versionDiscentes = c.versionDiscentes || '';
     }
   }
+  // A senha da aba Notas é pedida de novo a cada entrada no site, de
+  // propósito — por isso minhasNotas/notasToken nunca vêm do cache.
 }
+
+/* =====================================================================
+   SINCRONIZAÇÃO
+   ===================================================================== */
 function setSync(status) {
   state.sync.status = status;
   if (status === 'ok') state.sync.at = new Date();
@@ -2062,7 +2496,8 @@ function updateSync() {
   const { status, at } = state.sync;
   const hora = at ? at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
   el.className = 'sync-dot no-print is-' + (status === 'ok' && IS_DEMO ? 'local' : status);
-const dica =
+  // o texto só aparece como dica ao passar o mouse (não fica escrito na tela)
+  const dica =
     status === 'syncing' ? 'Sincronizando…' :
     status === 'error' ? 'Sem conexão, exibindo dados salvos' :
     IS_DEMO ? 'Salvo neste navegador' : 'Sincronizado às ' + hora + ' — clique para sincronizar agora';
@@ -2105,8 +2540,9 @@ async function sync(opts) {
       if (JSON.stringify(r.discentes) !== JSON.stringify(state.discentes)) { state.discentes = r.discentes; changed = true; }
     }
     if (r.config) {
+      const antes = JSON.stringify(configAtual());
       aplicarConfiguracao(r.config);
-      changed = true;
+      if (JSON.stringify(configAtual()) !== antes) changed = true;
     }
     if (r.nomeReal !== undefined && r.nomeReal !== state.session.nome) {
       state.session.nome = r.nomeReal;
@@ -2142,6 +2578,10 @@ function startPolling() {
   pollId = setInterval(() => { if (!document.hidden) sync(); }, CONFIG.POLL_MS);
 }
 function stopPolling() { if (pollId) { clearInterval(pollId); pollId = null; } }
+
+/* =====================================================================
+   LOGIN / SESSÃO
+   ===================================================================== */
 function logoMark() { return `<span class="brand-mark">${icon('calendar', 16)}</span>`; }
 
 function renderLogin(err) {
@@ -2216,7 +2656,16 @@ function handleApiError(e) {
   if (e && e.code === 'AUTH') { logout(e.message); return true; }
   return false;
 }
+
+/* =====================================================================
+   ESTRUTURA DA TELA
+   ===================================================================== */
 function enterApp() { renderShell(); startPolling(); scrollToToday(); }
+
+// Ao entrar no site (login novo ou sessão salva), já deixa o dia de hoje
+// visível na tela. Sem isso, no celular (lista por dia) a semana sempre
+// abre mostrando segunda-feira primeiro — quem abre numa quinta ou sexta
+// precisa rolar pra achar o dia atual.
 function scrollToToday() {
   requestAnimationFrame(() => {
     const el = document.querySelector('#view .is-today');
@@ -2227,8 +2676,8 @@ function scrollToToday() {
 function renderShell() {
   const s = state.session, isP = s.role === 'presidente';
   const tabs = isP
-    ? [['cronograma', 'Cronograma'], ['historico', 'Histórico'], ['arquivos', 'Arquivos'], ['mural', 'Mural'], ['datas', 'Datas Importantes'], ['notas', 'Envio de Notas'], ['discentes', 'Discentes']]
-    : [['cronograma', 'Cronograma'], ['acompanhados', 'Eventos Acompanhados'], ['arquivos', 'Arquivos'], ['mural', 'Mural'], ['datas', 'Datas Importantes'], ['notas', 'Notas']];
+    ? [['cronograma', 'Cronograma'], ['historico', 'Histórico'], ['arquivos', 'Arquivos'], ['mural', 'Mural'], ['notas', 'Envio de Notas'], ['discentes', 'Discentes'], ['config', 'Configurações']]
+    : [['cronograma', 'Cronograma'], ['acompanhados', 'Eventos Acompanhados'], ['arquivos', 'Arquivos'], ['mural', 'Mural'], ['notas', 'Notas']];
   $('#app').innerHTML = `
     ${IS_DEMO ? `<div class="demo-banner no-print">Modo demonstração: os dados ficam só neste navegador. Publique o site com <code>CONFIG.USE_FIREBASE</code> ativo para sincronizar com o Firebase.</div>` : ''}
     <header class="topbar no-print">
@@ -2258,17 +2707,20 @@ function renderShell() {
   updateSync();
 }
 
+let cfgSujo = false; // true enquanto há algo digitado em Configurações que ainda não foi salvo
 function renderView() {
   const v = $('#view');
   if (!v || !state.session) return;
   const isP = state.session.role === 'presidente';
+  // A sincronização automática não pode apagar o que o presidente está digitando em Configurações.
+  if (state.tab === 'config' && isP && cfgSujo && v.querySelector('#cfg-root')) return;
   if (state.tab === 'historico' && isP) v.innerHTML = historyHTML();
   else if (state.tab === 'acompanhados' && !isP) v.innerHTML = followedHTML();
   else if (state.tab === 'arquivos') v.innerHTML = filesHTML(isP);
   else if (state.tab === 'mural') v.innerHTML = muralHTML(isP);
-  else if (state.tab === 'datas') v.innerHTML = datasHTML(isP);
   else if (state.tab === 'notas') v.innerHTML = isP ? envioNotasHTML() : notasHTML();
   else if (state.tab === 'discentes' && isP) v.innerHTML = discentesRosterHTML();
+  else if (state.tab === 'config' && isP) v.innerHTML = configHTML();
   else { state.tab = 'cronograma'; v.innerHTML = scheduleHTML(isP); }
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('is-active', t.dataset.tab === state.tab));
 }
@@ -2292,6 +2744,10 @@ function toast(msg, type) {
   root.appendChild(el);
   setTimeout(() => el.remove(), 3400);
 }
+
+/* =====================================================================
+   CRONOGRAMA: barra de ferramentas, semana e mês
+   ===================================================================== */
 function toolbarHTML(o) {
   const c = state.cursor;
   const dia = o.allowMonth && state.view === 'dia';
@@ -2316,13 +2772,14 @@ function toolbarHTML(o) {
     ${o.canCreate ? `<button class="btn primary" data-action="new-event">${icon('plus', 16)} Criar novo evento</button>` : ''}
     ${o.canPrint ? `<button class="btn" data-action="print">${icon('printer', 16)} Imprimir</button>` : ''}
     ${o.canPrintAll ? `<button class="btn" data-action="print-all">${icon('printer', 16)} Imprimir tudo</button>` : ''}
-    ${o.canCalendar ? `<button class="btn" data-action="calendar">${icon('calendar', 16)} Assinar no calendário</button>` : ''}
+    ${o.canDatas ? `<button class="btn" data-action="datas">${icon('star', 16)} Datas Importantes${proximasDatas().length ? `<span class="btn-count">${proximasDatas().length}</span>` : ''}</button>` : ''}
+    ${o.canCalendar ? `<button class="btn" data-action="calendar">${icon('calendar', 16)} Calendário</button>` : ''}
     ${o.canFollowAllCited ? `<button class="btn" data-action="follow-all-cited">${icon('star', 16)} Acompanhar Todos os eventos que estou Citado</button>` : ''}
   </div>`;
 }
 
 function legendHTML() {
-  return `<div class="legend no-print">${categorias().map(({ key, label }) => `<button class="lg ${state.hidden.has(key) ? 'is-off' : ''}" style="${catStyle(key)}" data-action="legend" data-cat="${esc(key)}" aria-pressed="${!state.hidden.has(key)}"><i></i><span>${esc(label)}</span></button>`).join('')}${state.session.role !== 'presidente' ? `<span class="lg-mine">${icon('userCheck', 14)} = seu nome está na lista</span>` : ''}</div>`;
+  return `<div class="legend no-print">${categorias().map(({ key, label }) => `<button class="lg ${state.hidden.has(key) ? 'is-off' : ''}" style="${catStyle(key)}" data-action="legend" data-cat="${esc(key)}" aria-pressed="${!state.hidden.has(key)}">${catIcon(key, 13) || '<i></i>'}<span>${esc(label)}</span></button>`).join('')}${state.session.role !== 'presidente' ? `<span class="lg-mine">${icon('userCheck', 14)} = seu nome está na lista</span>` : ''}</div>`;
 }
 
 function printHeadHTML(title, sub) {
@@ -2339,21 +2796,34 @@ function scheduleHTML(isP) {
   const body = dia ? todayHTML(list, { canCreate: isP })
     : month ? monthHTML(state.cursor, list)
     : gridHTML(mon, list, { canCreate: isP }) + listHTML(mon, list, { canCreate: isP });
-  return toolbarHTML({ allowMonth: true, canCreate: isP, canPrint: isP && !month && !dia, canCalendar: true })
+  return toolbarHTML({ allowMonth: true, canCreate: isP, canPrint: isP && !month && !dia, canCalendar: true, canDatas: true })
     + legendHTML()
     + printHeadHTML(dia ? 'Cronograma de hoje' : 'Cronograma semanal', dia ? iso(new Date()) : weekLabel(mon))
     + body;
 }
 
+const isFeriado = e => e.disciplina === DISC_FERIADO;
+// Faixa de feriado: ocupa o topo do dia (e o dia inteiro fica tingido).
+function feriadoHTML(e) {
+  return `<button class="ev-feriado" style="${catStyle('disc:' + DISC_FERIADO)}" data-action="open-event" data-id="${esc(e.id)}">${catIcon('disc:' + DISC_FERIADO, 14) || icon('flag', 14)}<span>${esc(e.titulo)}</span><small>Dia inteiro</small></button>`;
+}
+const datasDoDia = k => state.datas.filter(x => x.data === k);
 function weekIndex(mon, events) {
   const domingo = iso(addDays(mon, 6));
   const n = events.some(e => e.data === domingo) ? 7 : 6;
   const days = Array.from({ length: n }, (_, i) => addDays(mon, i));
   const byKey = {};
-  events.forEach(e => { const k = e.data + '|' + periodOf(e.inicio); (byKey[k] = byKey[k] || []).push(e); });
+  events.forEach(e => { const k = e.data + '|' + (isFeriado(e) ? 'F' : periodOf(e.inicio)); (byKey[k] = byKey[k] || []).push(e); });
   Object.keys(byKey).forEach(k => byKey[k].sort(cmpEv));
   return { days, byKey };
 }
+
+// "Esse evento é meu?" — o nome da pessoa consta na lista de discentes do
+// evento? A comparação é de propósito tolerante, porque cada um escreve o nome
+// de um jeito: não liga pra acento nem maiúscula, ignora "de/da/dos/e", e aceita
+// nome completo, só o primeiro nome, ou primeiro nome + sobrenome. Se a coluna
+// "nome" da planilha estiver vazia, usa o nome de usuário (ex.: "arthur").
+// O PRIMEIRO nome tem que ser o mesmo por inteiro: "gabriel" não pega "Gabriella".
 const PARTICULAS_NOME = ['de', 'da', 'do', 'das', 'dos', 'e'];
 const tokensDeNome = s => dobraAcento(s).replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(t => t && PARTICULAS_NOME.indexOf(t) < 0);
 
@@ -2369,7 +2839,7 @@ function estouNesseEvento(e) {
   if (!identidades.length) return false;
   return e.discentes.split('\n').some(linha => {
     const m = linha.match(/^\s*\d+\s*\|\s*(.+?)\s*$/);
-    if (!m) return false; 
+    if (!m) return false; // linhas de título ("Subgrupo A:") e em branco não são nomes
     const nomeNaLista = tokensDeNome(m[1]);
     return identidades.some(id => mesmoNome(id, nomeNaLista));
   });
@@ -2385,7 +2855,7 @@ function cardHTML(e) {
     ${fol ? `<span class="ev-star" title="Você acompanha este evento">${icon('star', 13, true)}</span>` : ''}
     <span class="ev-time">${esc(e.inicio)} às ${esc(e.fim)}</span>
     <span class="ev-title">${esc(e.titulo)}</span>
-    <span class="ev-meta">${esc(discShort(e))}</span>
+    <span class="ev-meta">${catIcon(catKey(e), 12)}${esc(discShort(e))}</span>
     ${e.grupo ? `<span class="ev-meta">${esc(grupoLabel(e.grupo))}</span>` : ''}
     <span class="ev-detail">
       ${e.local ? `<span>${icon('pin', 12)}${esc(e.local)}</span>` : ''}
@@ -2394,6 +2864,11 @@ function cardHTML(e) {
     ${canc ? `<span class="ev-cancel-badge">${icon('x', 11)} Cancelada</span>` : ''}
   </button>`;
 }
+
+// Quando dois (ou mais) eventos do mesmo período/dia se sobrepõem no horário,
+// eles ficam lado a lado (colunas) em vez de empilhados, com o que começa
+// mais cedo posicionado um pouco mais acima — como numa agenda de verdade.
+// Sem sobreposição, o card sai idêntico a antes (sem embrulho extra).
 function clusterEvents(events) {
   const items = events.slice().sort((a, b) => toMin(a.inicio) - toMin(b.inicio) || toMin(a.fim) - toMin(b.fim));
   const clusters = [];
@@ -2422,27 +2897,40 @@ function gridHTML(mon, events, o) {
   const today = iso(new Date());
   const cols = days.map((d, i) => `minmax(0,${i === DIA_LARGO ? DIA_LARGO_FR : 1}fr)`).join(' ');
   let h = `<div class="wk ${o.detailed ? 'detailed' : ''}" style="--cols:${days.length};grid-template-columns:104px ${cols}"><div></div>`;
-  days.forEach((d, i) => { h += `<div class="wk-head ${iso(d) === today ? 'is-today' : ''}"><span class="wd">${WD_SHORT[i]}</span><span class="dn">${d.getDate()}</span></div>`; });
+  days.forEach((d, i) => {
+    const k = iso(d);
+    const fer = byKey[k + '|F'] || [];
+    const marcas = datasDoDia(k);
+    h += `<div class="wk-head ${k === today ? 'is-today' : ''} ${fer.length ? 'is-feriado' : ''}" style="${fer.length ? catStyle('disc:' + DISC_FERIADO) : ''}"><span class="wd">${WD_SHORT[i]}</span><span class="dn">${d.getDate()}</span>${marcas.length ? `<span class="dt-flag no-print" data-action="datas" title="${esc(marcas.map(x => x.titulo).join(' · '))}">${icon('star', 11, true)}</span>` : ''}</div>`;
+  });
   PERIODS.forEach(p => {
     h += `<div class="wk-period">${icon(p.icon, 18)}<span>${p.nome}</span><small>${p.hint}</small></div>`;
     days.forEach(d => {
       const k = iso(d);
       const list = byKey[k + '|' + p.k] || [];
-      h += `<div class="wk-cell ${k === today ? 'is-today' : ''}">${clusterEvents(list).map(clusterHTML).join('')}`
+      const fer = byKey[k + '|F'] || [];
+      h += `<div class="wk-cell ${k === today ? 'is-today' : ''} ${fer.length ? 'is-feriado' : ''}" style="${fer.length ? catStyle('disc:' + DISC_FERIADO) : ''}">${p.k === 'manha' ? fer.map(feriadoHTML).join('') : ''}${clusterEvents(list).map(clusterHTML).join('')}`
         + (o.canCreate ? `<button class="add-cell" data-action="new-in-cell" data-date="${k}" data-period="${p.k}" aria-label="Adicionar evento em ${WD_SHORT[days.indexOf(d)]}, ${p.nome}">${icon('plus', 15)}</button>` : '')
         + `</div>`;
     });
   });
   return h + '</div>';
 }
+
+// Um dia só (cabeçalho + eventos por período) — usado tanto na lista da
+// semana no celular (um "dl-day" por dia da semana) quanto na visão "Hoje"
+// (um "dl-day" sozinho, sempre o de hoje). É o mesmo cardHTML() da grade
+// semanal por baixo, então o sinal de "você está na lista" e a estrela de
+// "você acompanha" aparecem igual nas duas visões.
 function diaCardHTML(d, nomeDiaSemana, byKey, o) {
   const today = iso(new Date());
   const k = iso(d);
-  const has = PERIODS.some(p => (byKey[k + '|' + p.k] || []).length);
-  return `<section class="dl-day ${k === today ? 'is-today' : ''}">
+  const fer = byKey[k + '|F'] || [];
+  const has = fer.length || PERIODS.some(p => (byKey[k + '|' + p.k] || []).length);
+  return `<section class="dl-day ${k === today ? 'is-today' : ''} ${fer.length ? 'is-feriado' : ''}" style="${fer.length ? catStyle('disc:' + DISC_FERIADO) : ''}">
       <header class="dl-head"><span>${capitalize(nomeDiaSemana)}<small>${d.getDate()} ${MES_ABR[d.getMonth()]}</small></span>
         ${o.canCreate ? `<button class="btn sm ghost" data-action="new-in-day" data-date="${k}">${icon('plus', 14)} Evento</button>` : ''}</header>
-      <div class="dl-body">${has ? PERIODS.map(p => {
+      <div class="dl-body">${fer.map(feriadoHTML).join('')}${has ? PERIODS.map(p => {
         const l = byKey[k + '|' + p.k] || [];
         return l.length ? `<div><div class="dl-plabel">${icon(p.icon, 14)} ${p.nome}</div><div class="stack">${l.map(cardHTML).join('')}</div></div>` : '';
       }).join('') : '<div class="dl-empty">Sem eventos</div>'}</div>
@@ -2453,11 +2941,14 @@ function listHTML(mon, events, o) {
   const { days, byKey } = weekIndex(mon, events);
   return `<div class="dl ${o.detailed ? 'detailed' : ''}">` + days.map((d, i) => diaCardHTML(d, WD_LONG[i], byKey, o)).join('') + '</div>';
 }
+
+// Visão "Hoje": o mesmo card de um dia, só que sempre o de hoje — não
+// depende de state.cursor, igual uma "fotografia" fixa do dia atual.
 function todayHTML(events, o) {
   const hoje = new Date();
   const k = iso(hoje);
   const byKey = {};
-  events.filter(e => e.data === k).forEach(e => { const chave = k + '|' + periodOf(e.inicio); (byKey[chave] = byKey[chave] || []).push(e); });
+  events.filter(e => e.data === k).forEach(e => { const chave = k + '|' + (isFeriado(e) ? 'F' : periodOf(e.inicio)); (byKey[chave] = byKey[chave] || []).push(e); });
   Object.keys(byKey).forEach(chave => byKey[chave].sort(cmpEv));
   const nomeDiaSemana = WD_LONG[(hoje.getDay() + 6) % 7]; // getDay(): 0=domingo; WD_LONG começa na segunda
   return `<div class="dl-solo">${diaCardHTML(hoje, nomeDiaSemana, byKey, o)}</div>`;
@@ -2474,8 +2965,10 @@ function monthHTML(cur, events) {
   let h = `<div class="mo">` + WD_SHORT.map(w => `<div class="mo-wd">${w}</div>`).join('');
   for (let d = start; d <= end; d = addDays(d, 1)) {
     const k = iso(d);
-    const list = (byDate[k] || []).sort(cmpEv);
-    let shown = 0, mini = '';
+    const todos = (byDate[k] || []).sort(cmpEv);
+    const fer = todos.filter(isFeriado);
+    const list = todos.filter(e => !isFeriado(e));
+    let shown = 0, mini = fer.map(feriadoHTML).join('');
     PERIODS.forEach(p => {
       const l = list.filter(e => periodOf(e.inicio) === p.k);
       if (!l.length || shown >= MAX) return;
@@ -2487,14 +2980,18 @@ function monthHTML(cur, events) {
       });
     });
     if (list.length > shown) mini += `<span class="mo-more">+${list.length - shown} mais</span>`;
-    h += `<div class="mo-cell ${d.getMonth() !== cur.getMonth() ? 'is-other' : ''} ${k === today ? 'is-today' : ''}" data-action="goto-week" data-date="${k}">
-      <div class="mo-num">${d.getDate()}</div>
+    h += `<div class="mo-cell ${d.getMonth() !== cur.getMonth() ? 'is-other' : ''} ${k === today ? 'is-today' : ''} ${fer.length ? 'is-feriado' : ''}" style="${fer.length ? catStyle('disc:' + DISC_FERIADO) : ''}" data-action="goto-week" data-date="${k}">
+      <div class="mo-num">${d.getDate()}${datasDoDia(k).length ? `<span class="dt-flag" title="${esc(datasDoDia(k).map(x => x.titulo).join(' · '))}">${icon('star', 10, true)}</span>` : ''}</div>
       <div class="mo-list">${mini}</div>
       <div class="mo-dots">${list.slice(0, 6).map(e => `<i style="${catStyle(catKey(e))}"></i>`).join('')}</div>
     </div>`;
   }
   return h + '</div>';
 }
+
+/* =====================================================================
+   EVENTOS ACOMPANHADOS (somente visão semanal + impressão)
+   ===================================================================== */
 function followedHTML() {
   const mon = mondayOf(state.cursor);
   const a = iso(mon), b = iso(addDays(mon, 6));
@@ -2515,16 +3012,21 @@ function followedHTML() {
              : `<button class="btn" data-action="go-tab" data-tab="cronograma">Abrir o cronograma</button>`}
     </div>`;
   }
-  return toolbarHTML({ allowMonth: false, canPrint: week.length > 0, canPrintAll: all.some(e => e.data >= iso(new Date())), canCalendar: true, canFollowAllCited: state.session.role !== 'presidente' })
+  return toolbarHTML({ allowMonth: false, canPrint: week.length > 0, canPrintAll: all.some(e => e.data >= iso(new Date())), canCalendar: true, canDatas: true, canFollowAllCited: state.session.role !== 'presidente' })
     + printHeadHTML('Eventos Acompanhados', weekLabel(mon))
     + body;
 }
 
+// Impressão de TODOS os eventos acompanhados de HOJE em diante (as semanas
+// que já passaram não entram). Tudo é ajustado sozinho pra caber numa única
+// página A4 em paisagem: a fonte (e o espaçamento, que acompanha a fonte) vai
+// diminuindo até caber; se mesmo assim ficar miúdo demais, a tabela é dividida
+// em duas ou três, lado a lado, com a mesma formatação.
 const MM_PX = 96 / 25.4;
-const MARGEM_IMPRESSAO_MM = 7; 
+const MARGEM_IMPRESSAO_MM = 7; // igual ao @page
 const FOLHA = { larg: (297 - 2 * MARGEM_IMPRESSAO_MM) * MM_PX, alt: (210 - 2 * MARGEM_IMPRESSAO_MM) * MM_PX };
-const FOLGA_ALTURA = 0.96;
-const FONTE_TABELA = { normal: 9.5, minima: 5, confortavel: 6.5 }; 
+const FOLGA_ALTURA = 0.96; // sobra um pouquinho, porque cada navegador arredonda de um jeito
+const FONTE_TABELA = { normal: 9.5, minima: 5, confortavel: 6.5 }; // abaixo de 5px fica ilegível no papel
 
 function linhasImpressaoHTML(weeks) {
   let h = `<table class="print-table"><thead><tr><th>Semana</th><th>Dia</th><th>Horário</th><th>Disciplina</th><th>Título</th><th>Local</th></tr></thead><tbody>`;
@@ -2554,6 +3056,9 @@ function printAllHTML(events, colunas) {
   }
   return h + linhasImpressaoHTML(weeks);
 }
+
+// Mede a folha "escondida" com a largura exata da página impressa e acha o
+// maior tamanho de fonte com que ela cabe na altura de UMA página.
 function ajustarFonteUmaPagina(sheet) {
   const estiloAntes = sheet.getAttribute('style');
   sheet.style.cssText = `display:block;position:absolute;left:-99999px;top:0;visibility:hidden;width:${FOLHA.larg}px`;
@@ -2585,6 +3090,8 @@ function printAll() {
   const all = state.events.filter(e => state.followed.has(e.id) && e.data >= hoje).sort(cmpEv);
   if (!all.length) { toast('Você não acompanha nenhum evento de hoje em diante.'); return; }
   const sheet = $('#print-all');
+  // 1 tabela; se a letra ficar miúda demais, tenta 2 e depois 3 lado a lado.
+  // Só troca por mais colunas se ganhar bastante (15%+) ou se a anterior nem coubesse.
   let escolhida = null;
   for (const colunas of [1, 2, 3]) {
     sheet.innerHTML = printAllHTML(all, colunas);
@@ -2605,6 +3112,10 @@ function printAll() {
   document.body.classList.add('print-all-mode');
   window.print();
 }
+
+// Impressão da semana em vista: se a semana estiver cheia demais pra uma
+// página, encolhe tudo (zoom) só o necessário. Mede num "molde" invisível com
+// a largura da página, já mostrando os detalhes que aparecem no papel.
 function ajustarSemanaUmaPagina() {
   const raiz = document.documentElement;
   raiz.style.removeProperty('--print-zoom');
@@ -2616,8 +3127,10 @@ function ajustarSemanaUmaPagina() {
   molde.innerHTML = wk.outerHTML;
   document.body.appendChild(molde);
   const grade = molde.querySelector('.wk');
+  // altura da grade com um certo zoom (ao dar zoom o texto reorganiza e quebra
+  // menos linhas, então precisa medir COM o zoom, não estimar por regra de três)
   const alturaCom = z => { grade.style.zoom = String(z); return molde.offsetHeight; };
-  const disponivel = FOLHA.alt * FOLGA_ALTURA - 72;
+  const disponivel = FOLHA.alt * FOLGA_ALTURA - 72; // ~72px são o título impresso da semana
   let zoom = 1;
   if (alturaCom(1) > disponivel) {
     let baixo = 0.3, alto = 1;
@@ -2635,11 +3148,21 @@ function ajustarSemanaUmaPagina() {
 }
 function imprimirSemana() { ajustarSemanaUmaPagina(); window.print(); }
 
-window.addEventListener('beforeprint', ajustarSemanaUmaPagina);
+window.addEventListener('beforeprint', ajustarSemanaUmaPagina); // também vale pra Ctrl+P
 window.addEventListener('afterprint', () => {
   document.body.classList.remove('print-all-mode');
   document.documentElement.style.removeProperty('--print-zoom');
 });
+
+/* ---------- assinatura de calendário (Google Calendar / Apple / Outlook) ---------- */
+/* ---------- instalar como aplicativo (Android/Chrome e iOS/Safari) ----------
+   Android/Chrome/Edge disparam sozinhos o evento "beforeinstallprompt"
+   quando o site cumpre os critérios de instalação (manifest.json + ícones +
+   HTTPS + Service Worker, tudo já configurado neste projeto) — a gente só
+   guarda esse evento e mostra um botão próprio pra disparar o prompt nativo
+   na hora que a pessoa quiser. iOS/Safari não dispara esse evento (a Apple
+   não oferece essa API); por isso lá sempre mostramos o botão com o passo a
+   passo manual (Compartilhar ▸ Adicionar à Tela de Início). */
 let deferredInstallPrompt = null;
 const estaStandalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
 const ehIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
@@ -2691,43 +3214,108 @@ async function installApp() {
   `, 'instalar-app');
 }
 
+// Endereço do calendário assinável (atualiza sozinho). Vem do Google Script
+// (mesmo endereço do envio de arquivos) — sem Cloud Functions. Vazio = ainda
+// não ligado; o botão de baixar o arquivo .ics funciona de qualquer jeito.
 function icsUrlFor(usuario) {
-  if (!CONFIG.ICS_URL) return '';
-  const base = CONFIG.ICS_URL;
+  const base = CONFIG.ICS_URL || (UPLOAD_URL ? UPLOAD_URL + '?acao=ics' : '');
+  if (!base) return '';
   return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'usuario=' + encodeURIComponent(usuario);
 }
+
+/* ---------- gerar calendário (.ics) direto no navegador ---------- */
+const icsEsc = t => String(t == null ? '' : t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+function icsFold(linha) {
+  const partes = [];
+  let l = linha;
+  while (l.length > 60) { partes.push(l.slice(0, 60)); l = ' ' + l.slice(60); }
+  partes.push(l);
+  return partes.join('\r\n');
+}
+const icsDia = d => String(d).replace(/-/g, '');
+const icsHora = (d, t) => icsDia(d) + 'T' + String(t || '00:00').replace(':', '') + '00';
+function gerarICS(eventos, nome) {
+  const agora = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Cronograma 23B//PT-BR//', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEsc(nome), 'X-WR-TIMEZONE:America/Santarem'];
+  eventos.forEach(e => {
+    const cancelado = e.cancelado === 'Sim';
+    L.push('BEGIN:VEVENT', 'UID:' + e.id + '@cronograma23b', 'DTSTAMP:' + agora);
+    if (isFeriado(e)) L.push('DTSTART;VALUE=DATE:' + icsDia(e.data), 'DTEND;VALUE=DATE:' + icsDia(iso(addDays(parseISO(e.data), 1))), 'TRANSP:TRANSPARENT');
+    else L.push('DTSTART:' + icsHora(e.data, e.inicio), 'DTEND:' + icsHora(e.data, e.fim));
+    L.push('SUMMARY:' + icsEsc((cancelado ? '[CANCELADA] ' : '') + e.titulo));
+    if (e.local) L.push('LOCATION:' + icsEsc(e.local));
+    const desc = [discFull(e), e.grupo ? grupoLabel(e.grupo) : '', e.docente ? (e.disciplina === DISC_TUTORIA ? 'Tutor(a): ' : 'Docente: ') + e.docente : '', e.observacoes].filter(Boolean).join('\n');
+    if (desc) L.push('DESCRIPTION:' + icsEsc(desc));
+    if (cancelado) L.push('STATUS:CANCELLED');
+    if (!isFeriado(e) && !cancelado) [['-P1D', '1 dia'], ['-PT1H', '1 hora'], ['-PT30M', '30 minutos']].forEach(([t, txt]) => L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(e.titulo + ' em ' + txt), 'TRIGGER:' + t, 'END:VALARM'));
+    L.push('END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  return L.map(icsFold).join('\r\n') + '\r\n';
+}
+function baixarICS() {
+  const esc2 = (document.querySelector('input[name=ics-escopo]:checked') || {}).value || 'todos';
+  const periodo = ($('#ics-periodo') || {}).value || 'futuro';
+  const hoje = iso(new Date());
+  let evs = state.events.filter(e => isFeriado(e) || esc2 === 'todos' || (esc2 === 'seguidos' && state.followed.has(e.id)) || (esc2 === 'meu' && estouNesseEvento(e)));
+  if (periodo === 'futuro') evs = evs.filter(e => e.data >= hoje);
+  if (!evs.length) { toast('Nenhum evento nesse filtro.', 'err'); return; }
+  evs.sort(cmpEv);
+  const blob = new Blob([gerarICS(evs, 'Cronograma 23B')], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url; link.download = 'cronograma-23b.ics';
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+  toast(evs.length + (evs.length === 1 ? ' evento exportado.' : ' eventos exportados.'));
+}
+
+// "De um clique": o Google Calendar tem uma URL própria que já abre a tela
+// de confirmação de assinatura com o link preenchido (cid = a URL do .ics).
+// No iPhone/iPad/Mac, troca "https://" por "webcal://" e o próprio sistema
+// reconhece o link e oferece "Assinar" direto, sem precisar copiar/colar
+// nada em Ajustes — é o jeito mais direto que existe fora de um app nativo.
 function googleCalendarSubscribeUrl(icsUrl) {
   return 'https://calendar.google.com/calendar/u/0/r?cid=' + encodeURIComponent(icsUrl);
 }
 function webcalUrl(icsUrl) {
   return icsUrl.replace(/^https?:\/\//, 'webcal://');
 }
+
 function openCalendarModal() {
   const isP = state.session.role === 'presidente';
-  const url = icsUrlFor(state.session.usuario);
+  const url = IS_DEMO ? '' : icsUrlFor(state.session.usuario);
   openModal(`
     <div class="modal-head">
-      <h2>Assinar no calendário</h2>
+      <h2>Calendário</h2>
       <button type="button" class="icon-btn" data-action="close-modal" aria-label="Fechar">${icon('x', 18)}</button>
     </div>
-    <p class="muted" style="margin-bottom:18px">${isP
-      ? 'Mostra a grade inteira da turma. Assine uma vez e sua agenda atualiza sozinha sempre que um evento for criado, editado ou excluído — e já vem com lembrete automático de 1 dia, 1 hora e 30 minutos antes de cada evento (no Apple Calendar e Outlook; o Google Calendar, por limitação dele, não importa lembretes de agendas assinadas por link — mas as notificações do próprio site cobrem isso).'
-      : 'Mostra só os eventos que você marcou em "Acompanhar Evento". Assine uma vez e sua agenda atualiza sozinha sempre que você seguir ou deixar de seguir algo — com lembrete automático de 1 dia, 1 hora e 30 minutos antes (Apple Calendar/Outlook).'}</p>
-    ${IS_DEMO ? `<p class="form-err" style="display:block">No modo demonstração não existe um link de verdade — ative o Firebase (CONFIG.USE_FIREBASE) para este botão funcionar.</p>`
+    <div class="sec" style="margin-top:0"><h4>1. Criar um calendário agora (arquivo .ics)</h4>
+      <p class="muted" style="margin-bottom:12px">Gera um arquivo com os eventos já com lembrete de 1 dia, 1 hora e 30 minutos antes. Abra-o no celular/computador ou importe no Google Calendar (Configurações ▸ Importar e exportar). Feriados entram como dia inteiro.</p>
+      <div class="field"><label>Quais eventos?</label>
+        <div class="seg full" style="flex-wrap:wrap">
+          ${isP ? `<label><input type="radio" name="ics-escopo" value="todos" checked> Toda a grade</label>`
+      : `<label><input type="radio" name="ics-escopo" value="seguidos" checked> Os que acompanho</label>
+          <label><input type="radio" name="ics-escopo" value="meu"> Os que citam meu nome</label>
+          <label><input type="radio" name="ics-escopo" value="todos"> Toda a turma</label>`}
+        </div></div>
+      <div class="field"><label for="ics-periodo">Período</label>
+        <select class="select" id="ics-periodo"><option value="futuro">A partir de hoje</option><option value="tudo">Tudo (inclusive o que já passou)</option></select></div>
+      <button class="btn primary" data-action="baixar-ics">${icon('download', 16)} Baixar calendário (.ics)</button>
+    </div>
+    <div class="sec"><h4>2. Assinar (atualiza sozinho)</h4>
+    ${IS_DEMO ? `<p class="muted">No modo demonstração não existe link de assinatura — só o arquivo acima.</p>`
       : url ? `
+      <p class="muted" style="margin-bottom:12px">${isP ? 'Mostra a grade inteira.' : 'Mostra só os eventos que você acompanha.'} Assine uma vez e a agenda acompanha as mudanças (o Google Calendar pode levar algumas horas para atualizar — limitação dele).</p>
       <div class="cal-quick">
-        <a class="btn primary" href="${esc(googleCalendarSubscribeUrl(url))}" target="_blank" rel="noopener">${icon('calendar', 16)} Adicionar ao Google Calendar</a>
-        <a class="btn" href="${esc(webcalUrl(url))}">${icon('share', 15)} Assinar no iPhone/iPad/Mac</a>
+        <a class="btn" href="${esc(googleCalendarSubscribeUrl(url))}" target="_blank" rel="noopener">${icon('calendar', 16)} Google Calendar</a>
+        <a class="btn" href="${esc(webcalUrl(url))}">${icon('share', 15)} iPhone/iPad/Mac</a>
       </div>
       <div class="field" style="margin-top:14px"><label for="ics-url">Ou copie o link (Outlook e outros)</label>
         <input class="input" id="ics-url" value="${esc(url)}" readonly onclick="this.select()"></div>
-      <button class="btn" data-action="copy-ics">${icon('copy', 15)} Copiar link</button>
-      <div class="sec"><h4>Se os botões acima não abrirem direto</h4>
-        <p style="margin-bottom:8px"><b>Google Calendar</b> (computador): em "Outras agendas", clique em + ▸ "Por URL" ▸ cole o link copiado.</p>
-        <p style="margin-bottom:8px"><b>iPhone/Apple Calendar</b>: Ajustes ▸ Calendário ▸ Contas ▸ Adicionar Conta ▸ Outra ▸ Adicionar Assinatura de Calendário ▸ cole o link.</p>
-        <p><b>Outlook</b>: Adicionar calendário ▸ Assinar da Web ▸ cole o link.</p>
-      </div>`
-      : `<p class="form-err" style="display:block">Preencha CONFIG.ICS_URL (a URL da Cloud Function "icsFeed" depois do deploy) para este botão funcionar.</p>`}
+      <button class="btn" data-action="copy-ics">${icon('copy', 15)} Copiar link</button>`
+      : `<p class="muted">${isP ? 'Ainda não ligado. Para ter uma agenda que se atualiza sozinha, configure o Google Script em Configurações ▸ Arquivos (Google Drive) — é o mesmo passo a passo do envio de arquivos.' : 'O presidente ainda não ligou a assinatura automática. Use o arquivo .ics acima.'}</p>`}
+    </div>
   `, 'calendar');
 }
 
@@ -2739,6 +3327,16 @@ function copyIcsLink() {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(el.value).then(feito, feito);
   else { try { document.execCommand('copy'); } catch (e) { /* nada mais a fazer */ } feito(); }
 }
+
+/* ---------- notificações no app (mural, eventos acompanhados, alterações) ----------
+   Login persistente de verdade: o Firebase Auth guarda a sessão sozinho no
+   aparelho (não depende mais de um link pessoal por usuário — ver
+   onAuthStateChanged, mais abaixo). As notificações abaixo são o novo
+   recurso pedido: cada discente recebe, aqui dentro do app, um aviso
+   sempre que (1) sai um novo aviso no mural, (2) um evento que ele
+   acompanha muda de horário/sala/é cancelado, ou (3) uma nota é lançada —
+   gravadas pela Cloud Function em notificacoes/{usuario}/itens (ver
+   functions/index.js). */
 let unsubscribeNotificacoes = null;
 
 let notificacoesPrimeiraLeitura = true;
@@ -2757,6 +3355,9 @@ function iniciarNotificacoes() {
     const btn = document.querySelector('.notif-btn');
     if (btn) btn.outerHTML = `<button class="icon-btn line notif-btn" data-action="notificacoes" title="Notificações" aria-label="Notificações">${icon('bell', 16)}${state.notifNaoLidas ? `<span class="notif-badge">${state.notifNaoLidas > 9 ? '9+' : state.notifNaoLidas}</span>` : ''}</button>`;
     if (state.modal === 'notificacoes') abrirNotificacoes(true);
+    // Só manda notificação do sistema (banner no celular) pra quem chegou
+    // DEPOIS da primeira leitura — senão, toda vez que o site abre, ele
+    // "notificaria" de novo as últimas 30 notificações antigas.
     if (!notificacoesPrimeiraLeitura) {
       snap.docChanges().filter(c => c.type === 'added').forEach(c => {
         const n = c.doc.data();
@@ -2766,6 +3367,11 @@ function iniciarNotificacoes() {
     notificacoesPrimeiraLeitura = false;
   }, () => { /* sem permissão ainda (ex.: acabou de deslogar) — ignora */ });
 }
+
+// Pede permissão do navegador pra mostrar notificações do sistema (o banner
+// que aparece mesmo com o site em segundo plano/minimizado). Só funciona
+// enquanto o site/app estiver aberto (ou aberto em segundo plano) no
+// aparelho — não existe um servidor mandando push pra quem fechou tudo.
 function pedirPermissaoNotificacao() {
   try {
     if (!('Notification' in window)) return;
@@ -2862,6 +3468,10 @@ async function followAllCited() {
     state.pending--; saveCache(); refreshUI();
   }
 }
+
+/* ---------- busca única (eventos + arquivos + mural) ---------- */
+// Ignora acento/caixa pra achar "habilidades" mesmo se a pessoa digitar
+// "habilidádes" ou "HABILIDADES" — tudo comparado no mesmo "alfabeto".
 const dobraAcento = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 function buscarTudo(termoOriginal) {
@@ -2886,7 +3496,7 @@ function buscaResultadosHTML(r) {
     }).join('');
   }
   if (r.arquivos.length) {
-    h += `<h4 class="busca-grupo">Arquivos</h4>` + r.arquivos.slice(0, 8).map(a => `<a class="busca-item" href="${esc(a.pdfUrl || a.downloadUrl || a.abrirUrl || '#')}" target="_blank" rel="noopener noreferrer">
+    h += `<h4 class="busca-grupo">Arquivos</h4>` + r.arquivos.slice(0, 8).map(a => `<a class="busca-item" href="${esc(arquivoHref(a))}" target="_blank" rel="noopener noreferrer">
       ${icon(a.origem === 'upload' ? 'paperclip' : 'extLink', 15)}
       <span class="busca-texto"><b>${esc(a.titulo)}</b><span class="muted"> · ${esc(a.tipo)}</span></span>
     </a>`).join('');
@@ -2924,6 +3534,10 @@ function irParaEventoDaBusca(id) {
   renderView();
   openEvent(id);
 }
+
+/* =====================================================================
+   HISTÓRICO (presidente)
+   ===================================================================== */
 function historyHTML() {
   const map = new Map();
   state.events.forEach(e => {
@@ -2959,9 +3573,13 @@ function historyHTML() {
   });
   return h + '</div>';
 }
+
+/* =====================================================================
+   ARQUIVOS DA TURMA
+   ===================================================================== */
 function arquivoAcaoHTML(a) {
-  if (a.pdfUrl) return `<a class="btn sm" href="${esc(a.pdfUrl)}" target="_blank" rel="noopener noreferrer">${icon('download', 14)} Baixar PDF</a>`;
-  if (a.downloadUrl) return `<a class="btn sm" href="${esc(a.downloadUrl)}" target="_blank" rel="noopener noreferrer">${icon('download', 14)} Baixar arquivo</a>`;
+  if (a.pdfUrl && a.origem !== 'upload') return `<a class="btn sm" href="${esc(a.pdfUrl)}" target="_blank" rel="noopener noreferrer">${icon('download', 14)} Baixar PDF</a>`;
+  if (a.downloadUrl) return `<a class="btn sm" href="${esc(a.downloadUrl)}" target="_blank" rel="noopener noreferrer">${icon('download', 14)} Baixar arquivo</a>${a.origem === 'upload' && a.abrirUrl && a.abrirUrl !== a.downloadUrl ? `<a class="btn sm ghost" href="${esc(a.abrirUrl)}" target="_blank" rel="noopener noreferrer">${icon('extLink', 14)} Abrir</a>` : ''}`;
   if (a.abrirUrl) return `<a class="btn sm" href="${esc(a.abrirUrl)}" target="_blank" rel="noopener noreferrer">${icon('extLink', 14)} Abrir</a>`;
   return '';
 }
@@ -3007,6 +3625,12 @@ function filesHTML(isP) {
   });
   return h;
 }
+
+/* =====================================================================
+   MURAL DE AVISOS
+   Publicado só pelo presidente, quando ele decide — não é gerado sozinho a
+   cada alteração. Cada aviso pode citar um evento e/ou um arquivo.
+   ===================================================================== */
 const eventoLabel = e => { const d = parseISO(e.data); return `${e.titulo} — ${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${e.inicio}`; };
 const arquivoLabel = a => `${a.titulo} (${a.tipo})`;
 
@@ -3015,6 +3639,10 @@ function dataHoraCurta(isoStr) {
   if (isNaN(d)) return '';
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} às ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+// Preenche os campos que um aviso mais antigo (de antes de existir enquete,
+// ou salvo em cache antes dessa versão) pode não ter, pra nunca quebrar o
+// resto do código por falta de um campo.
 function normalizarAviso(m) {
   return Object.assign({ lidoPor: [], eventoIds: [], arquivoIds: [], opcoes: [], multiplaEscolha: 'Não', votos: [], meuVoto: [], votantes: [] }, m);
 }
@@ -3030,7 +3658,7 @@ function muralCitacaoHTML(m) {
   (m.arquivoIds || []).forEach(id => {
     const a = state.arquivos.find(x => x.id === id);
     h += a
-      ? `<a class="mural-cita" href="${esc(a.pdfUrl || a.downloadUrl || a.abrirUrl)}" target="_blank" rel="noopener noreferrer">${icon('paperclip', 13)}<span>${esc(arquivoLabel(a))}</span></a>`
+      ? `<a class="mural-cita" href="${esc(arquivoHref(a))}" target="_blank" rel="noopener noreferrer">${icon('paperclip', 13)}<span>${esc(arquivoLabel(a))}</span></a>`
       : `<span class="mural-cita is-off">${icon('paperclip', 13)}<span>Arquivo citado não existe mais</span></span>`;
   });
   return h;
@@ -3097,28 +3725,12 @@ async function lembrarNaoLeram(avisoId) {
   }
 }
 
-function aniversariantesHTML() {
-  const hoje = new Date();
-  const mesAtual = hoje.getMonth() + 1;
-  const diaHoje = hoje.getDate();
-  const lista = (state.aniversariantes || [])
-    .map(a => { const partes = (a.aniversario || '').split('-'); return Object.assign({}, a, { mes: Number(partes[0]), dia: Number(partes[1]) }); })
-    .filter(a => a.mes === mesAtual && a.dia)
-    .sort((a, b) => a.dia - b.dia);
-  if (!lista.length) return '';
-  return `<div class="aniversarios no-print">
-    <span class="aniversarios-titulo">🎂 Aniversariantes de ${MESES[hoje.getMonth()]}</span>
-    <div class="aniversarios-lista">${lista.map(a => `<span class="aniversario-item ${a.dia === diaHoje ? 'is-hoje' : ''}">${a.dia === diaHoje ? '🎉 ' : ''}<b>${esc(a.nome || a.usuario)}</b><span class="muted"> · ${a.dia === diaHoje ? 'hoje!' : 'dia ' + a.dia}</span></span>`).join('')}</div>
-  </div>`;
-}
-
 function muralHTML(isP) {
   let h = `<div class="toolbar no-print">
     <h1 class="range" style="margin-left:0">Mural</h1>
     <div class="spacer"></div>
     ${isP ? `<button class="btn primary" data-action="new-mural">${icon('plus', 16)} Publicar aviso</button>` : ''}
   </div>`;
-  h += aniversariantesHTML();
   if (!state.mural.length) {
     return h + `<div class="empty">${icon('pin', 30)}<h3>Nenhum aviso ainda</h3><p>${isP ? 'Use o mural para avisar sobre mudanças de sala, horário, cancelamentos ou qualquer recado importante — só aparece aqui o que você decidir publicar.' : 'O presidente ainda não publicou nenhum aviso.'}</p></div>`;
   }
@@ -3127,6 +3739,9 @@ function muralHTML(isP) {
   if (!isP) marcarMuralComoLido();
   return h;
 }
+
+// Marca como lido (pro discente) tudo que ainda não foi marcado, assim que
+// o mural é exibido na tela — sem precisar de nenhum clique extra.
 function marcarMuralComoLido() {
   if (!state.session || state.session.role === 'presidente') return;
   const usuario = state.session.usuario;
@@ -3136,6 +3751,10 @@ function marcarMuralComoLido() {
   saveCache();
   pendentes.forEach(m => { Backend.marcarLido(usuario, m.id).catch(() => {}); });
 }
+
+/* =====================================================================
+   DATAS IMPORTANTES
+   ===================================================================== */
 function contagemRegressiva(dataISO) {
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
   const alvo = parseISO(dataISO);
@@ -3166,19 +3785,18 @@ function dataItemHTML(item, isP) {
   </div>`;
 }
 
-function datasHTML(isP) {
-  let h = `<div class="toolbar no-print">
-    <h1 class="range" style="margin-left:0">Datas Importantes</h1>
-    <div class="spacer"></div>
-    ${isP ? `<button class="btn primary" data-action="new-data">${icon('plus', 16)} Nova data</button>` : ''}
-  </div>`;
+const proximasDatas = () => { const h = iso(new Date()); return state.datas.filter(x => x.data >= h); };
+
+// "Datas Importantes" agora é um botão do Cronograma: abre esta janela com as
+// provas, prazos e outras datas (o presidente também cadastra/edita aqui).
+function datasConteudoHTML(isP) {
+  let h = '';
   if (!state.datas.length) {
-    return h + `<div class="empty">${icon('calendar', 30)}<h3>Nenhuma data cadastrada</h3><p>${isP ? 'Cadastre provas, prazos de entrega ou outras datas importantes — todo mundo vê a contagem regressiva.' : 'O presidente ainda não cadastrou nenhuma data importante.'}</p></div>`;
+    return `<div class="empty" style="padding:36px 16px">${icon('calendar', 30)}<h3>Nenhuma data cadastrada</h3><p>${isP ? 'Cadastre provas, prazos de entrega ou outras datas importantes — todo mundo vê a contagem regressiva.' : 'O presidente ainda não cadastrou nenhuma data importante.'}</p></div>`;
   }
   const hojeISO = iso(new Date());
   const proximas = state.datas.filter(x => x.data >= hojeISO);
   const passadas = state.datas.filter(x => x.data < hojeISO).slice().sort((a, b) => b.data.localeCompare(a.data));
-  h += `<p class="lead">Provas, prazos e outras datas que valem a pena não esquecer.</p>`;
   if (proximas.length) {
     h += `<div class="data-list">${proximas.map(x => dataItemHTML(x, isP)).join('')}</div>`;
   } else {
@@ -3191,6 +3809,310 @@ function datasHTML(isP) {
   }
   return h;
 }
+
+function datasModalHTML() {
+  const isP = state.session.role === 'presidente';
+  return `<div class="modal-head">
+      <h2>Datas Importantes</h2>
+      <button type="button" class="icon-btn" data-action="close-modal" aria-label="Fechar">${icon('x', 18)}</button>
+    </div>
+    <p class="muted" style="margin-bottom:14px">Provas, prazos e outras datas que valem a pena não esquecer. Elas também aparecem marcadas com ${icon('star', 12, true)} no cronograma.</p>
+    ${isP ? `<div style="margin-bottom:14px"><button class="btn primary" data-action="new-data">${icon('plus', 16)} Nova data</button></div>` : ''}
+    ${datasConteudoHTML(isP)}`;
+}
+function openDatasModal() { openModal(datasModalHTML(), 'datas', 'wide'); }
+// Depois de salvar/excluir uma data: redesenha o cronograma (marcas nos dias)
+// e volta para a janela de datas, se era ali que a pessoa estava.
+function voltarParaDatas() { renderView(); openDatasModal(); }
+
+
+/* =====================================================================
+   CONFIGURAÇÕES (presidente)
+   Tudo que antes exigia mexer no código: disciplinas, eixos, cores, ícones,
+   grupos/subgrupos, professores, locais e o envio de arquivos (Google Drive).
+   Fica guardado em config/atual (Firestore) e vale para a turma toda.
+   ===================================================================== */
+let cfgSecao = 'visual';
+const CFG_SECOES = [['visual', 'Disciplinas, cores e ícones'], ['grupos', 'Grupos e subgrupos'], ['prof', 'Professores'], ['locais', 'Locais'], ['drive', 'Arquivos (Google Drive)']];
+const CORES_SUGERIDAS = ['#c7d2fe', '#fde2b8', '#cdeccb', '#f9c9e6', '#b9e4e0', '#e5d3f8', '#ffd3b6', '#d4e6a5'];
+const linhasDe = txt => [...new Set(String(txt || '').split('\n').map(x => x.trim()).filter(Boolean))];
+
+function cfgChipHTML(key, label, cor, ic) {
+  return `<span class="chip" style="--c:${darken(cor, 0.5)};--cb:${cor}">${ic && ICONS[ic] ? icon(ic, 13) : ''}${esc(label)}</span>`;
+}
+function cfgCatRowHTML(key, label, o) {
+  o = o || {};
+  const cor = catColorOf(key), ic = catIconOf(key);
+  return `<div class="cfg-row" data-cfg-cat="${esc(key)}" data-label="${esc(label)}">
+    <div class="cfg-nome">${esc(label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</div>
+    <input type="color" class="cfg-cor" value="${esc(cor)}" aria-label="Cor de ${esc(label)}">
+    <select class="select cfg-icone" aria-label="Ícone de ${esc(label)}" style="width:170px"><option value="">Sem ícone</option>${ICONES_ESCOLHA.map(([n, l]) => optHTML(n, l, n === ic)).join('')}</select>
+    <span class="cfg-prev">${cfgChipHTML(key, label, cor, ic)}</span>
+    ${o.del ? `<button class="icon-btn" data-action="cfg-del-cat" data-kind="${o.del}" data-nome="${esc(o.nome)}" aria-label="Excluir ${esc(label)}" title="Excluir">${icon('trash', 15)}</button>` : '<span style="width:34px"></span>'}
+  </div>`;
+}
+
+function cfgVisualHTML() {
+  return `<div class="cfg-sec">
+    <h2>${icon('book', 18)} Disciplinas</h2>
+    <p class="muted">Tutoria, Morfofuncional, Habilidades Profissionais e GIESC são fixas (têm regras próprias de notas e tutoria), mas você pode trocar a cor e o ícone delas. Você pode criar outras disciplinas — elas funcionam como GIESC.</p>
+    ${cfgCatRowHTML('disc:' + DISC_TUTORIA, 'Tutoria', { sub: 'Fixa' })}
+    ${cfgCatRowHTML('disc:' + DISC_MORFO, 'Morfofuncional', { sub: 'Fixa' })}
+    ${cfgCatRowHTML('disc:' + DISC_GIESC, 'GIESC', { sub: 'Gestão, Integração, Ensino, Serviço e Comunidade · Fixa' })}
+    ${DISC_EXTRAS.map(d => cfgCatRowHTML('disc:' + d.nome, d.nome, { sub: 'Criada por você', del: 'disc', nome: d.nome })).join('')}
+    <div class="cfg-add"><input class="input" id="cfg-nova-disc" maxlength="60" placeholder="Nome da nova disciplina (ex.: Bioética)"><button class="btn" data-action="cfg-add-disc">${icon('plus', 15)} Adicionar disciplina</button></div>
+  </div>
+  <div class="cfg-sec">
+    <h2>${icon('stethoscope', 18)} Eixos de Habilidades Profissionais</h2>
+    <p class="muted">Cada eixo é uma "disciplina" dentro de Habilidades Profissionais, com cor e ícone próprios (é o que aparece na legenda do cronograma).</p>
+    ${EIXOS.map(x => cfgCatRowHTML('eixo:' + x, x, { del: 'eixo', nome: x })).join('')}
+    <div class="cfg-add"><input class="input" id="cfg-novo-eixo" maxlength="60" placeholder="Nome do novo eixo (ex.: Neurologia)"><button class="btn" data-action="cfg-add-eixo">${icon('plus', 15)} Adicionar eixo</button></div>
+  </div>
+  <div class="cfg-sec">
+    <h2>${icon('flag', 18)} Feriado</h2>
+    <p class="muted">Tipo de evento que preenche o dia inteiro no cronograma. Para criar, escolha "Feriado" em Disciplina ao criar um evento.</p>
+    ${cfgCatRowHTML('disc:' + DISC_FERIADO, 'Feriado')}
+  </div>
+  <div class="cfg-foot"><button class="btn primary" data-action="cfg-save-visual">Salvar cores e ícones</button></div>`;
+}
+
+function cfgSubCardHTML(key, nomes) {
+  return `<div class="cfg-card" data-cfg-sub-card>
+    <h3><span>Subgrupo <b data-cfg-sub-key>${esc(key)}</b></span><button class="icon-btn" data-action="cfg-del-sub" aria-label="Remover subgrupo ${esc(key)}" title="Remover subgrupo">${icon('trash', 15)}</button></h3>
+    <textarea class="textarea" data-cfg-sub="${esc(key)}" placeholder="Um nome por linha">${esc((nomes || []).join('\n'))}</textarea>
+  </div>`;
+}
+function cfgGruposHTML() {
+  return `<div class="cfg-sec">
+    <h2>${icon('users', 18)} Subgrupos (Habilidades Profissionais)</h2>
+    <p class="muted">Um nome por linha, escrito como no cadastro dos discentes. Pode criar, remover e mover gente entre subgrupos. Eventos que já existem mantêm a lista que tinham; os novos usam a lista daqui.</p>
+    <div class="cfg-grid" id="cfg-sub-lista">${Object.keys(SUBGRUPOS).map(k => cfgSubCardHTML(k, SUBGRUPOS[k])).join('')}</div>
+    <div class="cfg-add"><input class="input" id="cfg-novo-sub" maxlength="3" placeholder="Novo (ex.: E)" style="max-width:200px"><button class="btn" data-action="cfg-add-sub">${icon('plus', 15)} Adicionar subgrupo</button></div>
+    <div class="field" style="margin-top:16px"><label for="cfg-juntos">Subgrupos que costumam juntar</label>
+      <input class="input" id="cfg-juntos" value="${esc(SUBGRUPOS_JUNTOS.join(', '))}" placeholder="Ex.: A&D, B&C">
+      <span class="hint">Separe por vírgula. Vira atalho no formulário de evento (ex.: Pneumologia).</span></div>
+  </div>
+  <div class="cfg-sec">
+    <h2>${icon('users', 18)} Grupos de tutoria</h2>
+    <p class="muted">Quem está em T1 e em T2 (um nome por linha).</p>
+    <div class="cfg-grid">${Object.keys(TUTORIAS).map(k => `<div class="cfg-card"><h3>${esc(k)}</h3><textarea class="textarea" data-cfg-tut="${esc(k)}" placeholder="Um nome por linha">${esc((TUTORIAS[k] || []).join('\n'))}</textarea></div>`).join('')}</div>
+  </div>
+  <div class="cfg-foot"><button class="btn primary" data-action="cfg-save-grupos">Salvar grupos</button></div>`;
+}
+
+function cfgProfHTML() {
+  return `<div class="cfg-sec">
+    <h2>${icon('user', 18)} Professores por disciplina</h2>
+    <p class="muted">Os nomes daqui aparecem como sugestão no campo Docente/Tutor(a). Um nome por linha. Em Morfofuncional, a ordem da lista é a do rodízio sugerido. Para adicionar ou tirar alguém, é só editar a lista.</p>
+    <div class="cfg-grid">${DISCIPLINAS.map(d => `<div class="cfg-card"><h3>${esc(d === DISC_GIESC ? DISC_GIESC_ABBR : d)}</h3><textarea class="textarea" data-cfg-doc="${esc(d)}" placeholder="Um nome por linha">${esc((DOCENTES_POR_DISCIPLINA[d] || []).join('\n'))}</textarea></div>`).join('')}</div>
+  </div>
+  <div class="cfg-foot"><button class="btn primary" data-action="cfg-save-prof">Salvar professores</button></div>`;
+}
+
+function cfgLocaisHTML() {
+  return `<div class="cfg-sec">
+    <h2>${icon('pin', 18)} Locais</h2>
+    <p class="muted">Locais que aparecem no atalho "Selecione um local rápido…" do formulário de evento. Um por linha.</p>
+    <textarea class="textarea" id="cfg-locais" rows="10" placeholder="Um local por linha">${esc(LOCAIS.join('\n'))}</textarea>
+  </div>
+  <div class="cfg-foot"><button class="btn primary" data-action="cfg-save-locais">Salvar locais</button></div>`;
+}
+
+function cfgDriveHTML() {
+  const ok = !!UPLOAD_URL;
+  return `<div class="cfg-sec">
+    <h2>${icon('cloudUp', 18)} Envio direto de arquivos (Google Drive)</h2>
+    <p class="muted">Liga o botão "Enviar arquivo" da aba Arquivos e do formulário de evento. Os arquivos ficam numa pasta do <b>seu</b> Google Drive; o site só guarda os links. É grátis e não exige cartão.</p>
+    ${ok ? `<p class="cfg-ok">${icon('check', 15)} Endereço do script configurado.</p>` : ''}
+    <ol class="cfg-passos">
+      <li>Acesse <b>script.google.com</b> ▸ <b>Novo projeto</b> e cole o conteúdo do arquivo <code>google-script/Arquivos.gs</code> (está no repositório do site).</li>
+      <li>No topo do código, troque <code>CHAVE_DE_ENVIO</code> por uma senha que só você saiba.</li>
+      <li>Selecione a função <code>autorizar</code>, clique em <b>Executar</b> e aceite as permissões (Drive).</li>
+      <li><b>Implantar ▸ Nova implantação ▸ App da Web</b>: "Executar como: Eu" e "Quem pode acessar: Qualquer pessoa". Copie o endereço que termina em <code>/exec</code>.</li>
+      <li>Cole o endereço e a chave abaixo. A chave fica só neste aparelho; o endereço vale para todos.</li>
+    </ol>
+    <div class="field" style="margin-top:14px"><label for="cfg-up-url">Endereço do Google Script (/exec)</label>
+      <input class="input" id="cfg-up-url" value="${esc(UPLOAD_URL)}" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></div>
+    <div class="field"><label for="cfg-up-key">Chave de envio (a mesma do script)</label>
+      <input class="input" id="cfg-up-key" type="password" value="${esc(uploadChave())}" placeholder="a senha que você colocou em CHAVE_DE_ENVIO" autocomplete="off">
+      <span class="hint">Guardada só neste navegador. Em outro aparelho, digite de novo para poder enviar.</span></div>
+    <p class="form-err" id="cfg-drive-msg" hidden></p>
+  </div>
+  <div class="cfg-foot"><button class="btn" data-action="cfg-test-drive">Testar conexão</button><button class="btn primary" data-action="cfg-save-drive">Salvar</button></div>`;
+}
+
+function configHTML() {
+  const corpo = { visual: cfgVisualHTML, grupos: cfgGruposHTML, prof: cfgProfHTML, locais: cfgLocaisHTML, drive: cfgDriveHTML }[cfgSecao] || cfgVisualHTML;
+  return `<div id="cfg-root">
+    <div class="toolbar no-print"><h1 class="range" style="margin-left:0">Configurações</h1></div>
+    <p class="lead">Ajuste a turma sem mexer em código: disciplinas, grupos, professores, locais, cores e ícones. Vale para todo mundo assim que você salvar.</p>
+    <div class="cfg-tabs" role="tablist">${CFG_SECOES.map(([k, l]) => `<button role="tab" class="${k === cfgSecao ? 'is-active' : ''}" data-action="cfg-sec" data-sec="${k}">${l}</button>`).join('')}</div>
+    ${corpo()}
+  </div>`;
+}
+
+// Salva só os campos informados e aplica na hora (sem esperar a próxima sincronização).
+async function cfgSalvar(parcial, msg) {
+  try {
+    await Backend.salvarConfig(state.session.token, parcial);
+    aplicarConfiguracao(Object.assign({}, CFG_RAW, parcial));
+    cfgSujo = false;
+    saveCache();
+    renderView();
+    toast(msg || 'Configurações salvas.');
+    return true;
+  } catch (e) {
+    if (!handleApiError(e)) toast(e.message || 'Não foi possível salvar.', 'err');
+    return false;
+  }
+}
+const cfgUsoCategoria = (tipo, nome) => ({
+  eventos: state.events.filter(e => tipo === 'eixo' ? (e.disciplina === DISC_HAB && e.eixo === nome) : e.disciplina === nome).length,
+  arquivos: tipo === 'eixo' ? 0 : state.arquivos.filter(a => a.disciplina === nome).length,
+});
+const cfgNomeExiste = nome => {
+  const n = dobraAcento(nome);
+  return DISCIPLINAS.concat([DISC_FERIADO], EIXOS, ['GIESC']).some(x => dobraAcento(x) === n);
+};
+const cfgProximaCor = () => CORES_SUGERIDAS[(DISC_EXTRAS.length + EIXOS.length) % CORES_SUGERIDAS.length];
+
+// Guarda as cores/ícones que estão na tela (só o que difere do padrão é gravado).
+function cfgColetarVisual() {
+  const cores = {}, icones = {};
+  document.querySelectorAll('[data-cfg-cat]').forEach(row => {
+    const k = row.dataset.cfgCat;
+    const cor = row.querySelector('.cfg-cor').value, ic = row.querySelector('.cfg-icone').value;
+    if (cor !== CORES_PADRAO[k]) cores[k] = cor;
+    if (ic !== (ICONES_PADRAO[k] || '')) icones[k] = ic;
+  });
+  return { cores, icones };
+}
+
+async function cfgAcao(a, el) {
+  const isP = state.session.role === 'presidente';
+  if (!isP) return;
+  if (a === 'cfg-sec') { cfgSecao = el.dataset.sec; cfgSujo = false; renderView(); return; }
+
+  if (a === 'cfg-save-visual') { await cfgSalvar(cfgColetarVisual(), 'Cores e ícones salvos.'); return; }
+
+  if (a === 'cfg-add-disc') {
+    const nome = ($('#cfg-nova-disc').value || '').trim();
+    if (!nome) { toast('Digite o nome da disciplina.', 'err'); return; }
+    if (cfgNomeExiste(nome)) { toast('Já existe uma disciplina, eixo ou tipo com esse nome.', 'err'); return; }
+    const v = cfgColetarVisual();
+    v.cores['disc:' + nome] = cfgProximaCor();
+    v.icones['disc:' + nome] = 'book';
+    await cfgSalvar({ disciplinasExtras: DISC_EXTRAS.concat([{ nome }]), cores: v.cores, icones: v.icones }, 'Disciplina "' + nome + '" criada.');
+    return;
+  }
+  if (a === 'cfg-add-eixo') {
+    const nome = ($('#cfg-novo-eixo').value || '').trim();
+    if (!nome) { toast('Digite o nome do eixo.', 'err'); return; }
+    if (cfgNomeExiste(nome)) { toast('Já existe uma disciplina, eixo ou tipo com esse nome.', 'err'); return; }
+    const v = cfgColetarVisual();
+    v.cores['eixo:' + nome] = cfgProximaCor();
+    v.icones['eixo:' + nome] = 'stethoscope';
+    await cfgSalvar({ eixos: EIXOS.concat([nome]), cores: v.cores, icones: v.icones }, 'Eixo "' + nome + '" criado.');
+    return;
+  }
+  if (a === 'cfg-del-cat') {
+    const tipo = el.dataset.kind, nome = el.dataset.nome;
+    const uso = cfgUsoCategoria(tipo, nome);
+    if (uso.eventos || uso.arquivos) {
+      const partes = [];
+      if (uso.eventos) partes.push(uso.eventos + (uso.eventos === 1 ? ' evento' : ' eventos'));
+      if (uso.arquivos) partes.push(uso.arquivos + (uso.arquivos === 1 ? ' arquivo' : ' arquivos'));
+      toast('Não dá para excluir: há ' + partes.join(' e ') + ' usando "' + nome + '". Mude ou exclua antes.', 'err');
+      return;
+    }
+    if (tipo === 'eixo' && EIXOS.length <= 1) { toast('Precisa existir pelo menos um eixo.', 'err'); return; }
+    if (!(await confirmar('Excluir "' + nome + '"? Isso não apaga nada além da própria ' + (tipo === 'eixo' ? 'opção de eixo.' : 'disciplina.')))) return;
+    const v = cfgColetarVisual();
+    const chave = (tipo === 'eixo' ? 'eixo:' : 'disc:') + nome;
+    delete v.cores[chave]; delete v.icones[chave];
+    if (tipo === 'eixo') {
+      const de = Object.assign({}, DOCENTES_EIXOS); delete de[nome];
+      await cfgSalvar({ eixos: EIXOS.filter(x => x !== nome), docentesEixos: de, cores: v.cores, icones: v.icones }, 'Eixo excluído.');
+    } else {
+      const dd = Object.assign({}, DOCENTES_POR_DISCIPLINA); delete dd[nome];
+      await cfgSalvar({ disciplinasExtras: DISC_EXTRAS.filter(d => d.nome !== nome), cores: v.cores, icones: v.icones, docentesDisc: dd }, 'Disciplina excluída.');
+    }
+    return;
+  }
+
+  if (a === 'cfg-add-sub') {
+    const inp = $('#cfg-novo-sub');
+    const k = (inp.value || '').trim().toUpperCase();
+    if (!/^[A-ZÀ-Ú]{1,3}$/.test(k) || k === 'TODOS' || k === 'T') { toast('Use de 1 a 3 letras (ex.: E).', 'err'); return; }
+    const existentes = [...document.querySelectorAll('[data-cfg-sub-key]')].map(x => x.textContent);
+    if (existentes.indexOf(k) >= 0) { toast('Já existe o subgrupo ' + k + '.', 'err'); return; }
+    $('#cfg-sub-lista').insertAdjacentHTML('beforeend', cfgSubCardHTML(k, []));
+    inp.value = ''; cfgSujo = true;
+    return;
+  }
+  if (a === 'cfg-del-sub') { el.closest('[data-cfg-sub-card]').remove(); cfgSujo = true; return; }
+  if (a === 'cfg-save-grupos') {
+    const subgrupos = {}, vistos = {};
+    let erro = '';
+    document.querySelectorAll('[data-cfg-sub]').forEach(t => {
+      const k = t.dataset.cfgSub, nomes = linhasDe(t.value);
+      if (!nomes.length) erro = erro || 'O subgrupo ' + k + ' está vazio — coloque ao menos um discente ou remova o subgrupo.';
+      nomes.forEach(n => { if (vistos[n] && vistos[n] !== k) erro = erro || '"' + n + '" aparece nos subgrupos ' + vistos[n] + ' e ' + k + '.'; vistos[n] = k; });
+      subgrupos[k] = nomes;
+    });
+    if (!Object.keys(subgrupos).length) erro = erro || 'Deixe pelo menos um subgrupo.';
+    const tutorias = {};
+    document.querySelectorAll('[data-cfg-tut]').forEach(t => { tutorias[t.dataset.cfgTut] = linhasDe(t.value); if (!tutorias[t.dataset.cfgTut].length) erro = erro || 'O grupo ' + t.dataset.cfgTut + ' da tutoria está vazio.'; });
+    const todosJuntos = ($('#cfg-juntos').value || '').split(',').map(x => x.trim().toUpperCase().replace(/\s+/g, '')).filter(Boolean);
+    const juntos = todosJuntos.filter(j => j.indexOf('&') > 0 && j.split('&').every(x => subgrupos[x]));
+    const descartados = todosJuntos.filter(j => juntos.indexOf(j) < 0);
+    if (erro) { toast(erro, 'err'); return; }
+    await cfgSalvar({ subgrupos, tutorias, subgruposJuntos: juntos }, descartados.length ? 'Grupos salvos. Tirei de "juntos": ' + descartados.join(', ') + ' (usavam subgrupos que não existem).' : 'Grupos salvos.');
+    return;
+  }
+
+  if (a === 'cfg-save-prof') {
+    const dd = {};
+    document.querySelectorAll('[data-cfg-doc]').forEach(t => { dd[t.dataset.cfgDoc] = linhasDe(t.value); });
+    await cfgSalvar({ docentesDisc: dd }, 'Professores salvos.');
+    return;
+  }
+  if (a === 'cfg-save-locais') {
+    const locais = linhasDe($('#cfg-locais').value);
+    await cfgSalvar({ locais }, 'Locais salvos.');
+    return;
+  }
+
+  if (a === 'cfg-save-drive' || a === 'cfg-test-drive') {
+    const url = ($('#cfg-up-url').value || '').trim(), chave = ($('#cfg-up-key').value || '').trim();
+    const msg = $('#cfg-drive-msg');
+    const mostrar = (txt, ok) => { msg.textContent = txt; msg.hidden = false; msg.style.color = ok ? '#1a7f37' : ''; };
+    if (url && !/^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/.test(url)) { mostrar('O endereço deve ser o da implantação (https://script.google.com/macros/s/…/exec).', false); return; }
+    if (a === 'cfg-test-drive') {
+      if (!url) { mostrar('Cole o endereço do script primeiro.', false); return; }
+      mostrar('Testando…', true);
+      try {
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: 'ping', chave }) });
+        const j = await r.json();
+        if (!j.ok) mostrar(j.erro || 'O script respondeu com erro.', false);
+        else if (!j.chaveOk) mostrar('O script está no ar, mas a chave não confere com a do código.', false);
+        else mostrar('Tudo certo! Pasta no Drive: "' + (j.pasta || '') + '".', true);
+      } catch (e) { mostrar('Não consegui falar com o script. Confira o endereço e se a implantação está como "Qualquer pessoa".', false); }
+      return;
+    }
+    store.set('cron.uploadKey', chave);
+    await cfgSalvar({ uploadUrl: url }, 'Envio de arquivos salvo.');
+    return;
+  }
+}
+
+/* =====================================================================
+   NOTAS (discente) · ENVIO DE NOTAS E DISCENTES (presidente)
+   A planilha chama essa aba de "Avaliacoes" por baixo dos panos (pra não se
+   confundir com a aba "Notas" que já existia, de anotações privadas por
+   evento) — pro discente e pro presidente, ela aparece como "Notas" e
+   "Envio de Notas", exatamente como foi pedido.
+   ===================================================================== */
 function fmtNota(n) {
   const v = Number(n);
   if (isNaN(v)) return String(n == null ? '' : n);
@@ -3290,6 +4212,11 @@ function notasAlunoHTML() {
   });
   return h;
 }
+
+/* ---------- discente: simulador de aprovação ----------
+   Só simula: o que é digitado fica salvo apenas neste navegador (localStorage)
+   e nunca vai para o Firestore nem aparece para o presidente. Cada nota pode
+   ser digitada em escala 4, 6 ou 10 e é convertida para 10 automaticamente. */
 const SIM_REGRAS = {
   tut: { nome: 'Tutoria', pesoF: 6, pesoS: 4 },
   morfo: { nome: 'Morfofuncional', pesoF: 4, pesoS: 6 },
@@ -3308,6 +4235,8 @@ function simCarregar() {
   Object.keys(SIM_REGRAS).forEach(k => { const o = d[k] || {}; out[k] = { f: campo(o.f), s: campo(o.s) }; });
   return out;
 }
+
+// Converte o valor digitado para a escala 10. Devolve null se estiver vazio ou inválido.
 function simParse(c) {
   const bruto = String(c.v == null ? '' : c.v).replace(',', '.').trim();
   if (bruto === '') return null;
@@ -3315,8 +4244,11 @@ function simParse(c) {
   if (isNaN(n) || !c.e) return null;
   return n * 10 / c.e;
 }
+
+// Arredonda para cima com 2 casas, para não mostrar um valor menor que o necessário.
 const simCima = v => Math.ceil(v * 100 - 1e-9) / 100;
 
+// Nota final da disciplina (ponderada) — só mostra quando as duas notas estão lançadas.
 function simResultadoTexto(k, e) {
   const reg = SIM_REGRAS[k];
   const f = simParse(e.f), s = simParse(e.s);
@@ -3325,6 +4257,8 @@ function simResultadoTexto(k, e) {
   return `Falta lançar a ${f === null ? 'formativa' : 'somativa'} para ver a nota final.`;
 }
 
+// Módulo = média entre Tutoria e Morfofuncional (cada uma já ponderada: 6/4 e 4/6).
+// Soma dos pesos = 20, então a média do módulo é (soma ponderada) / 20.
 function simModuloTexto(est) {
   const slots = [];
   Object.keys(SIM_REGRAS).forEach(k => {
@@ -3413,6 +4347,7 @@ function simAtualizar(el) {
   });
 });
 
+/* ---------- presidente: Envio de Notas (lista fixa + lançamento) ---------- */
 function discentesOrdenados() {
   return (state.discentes || []).slice().sort((a, b) => (a.nome || a.usuario).localeCompare(b.nome || b.usuario, 'pt-BR'));
 }
@@ -3447,9 +4382,17 @@ function envioNotasHTML() {
   return h;
 }
 
+/* ---------- presidente: lançamento em LOTE (a turma toda, ou só T1/T2, de uma vez) ----------
+   Escolhe disciplina/eixo/tipo/escala UMA vez só; aparece um campinho de nota por
+   discente (filtrável por grupo de tutoria) e tudo é enviado junto num só clique.
+   Segue o mesmo padrão de "capturar o que já foi digitado antes de redesenhar"
+   usado no formulário do Mural (ver muCapturarEstadoDoDOM). */
 let loteDisciplina = DISCIPLINAS[0], loteEixo = '', loteModulo = '', loteTipo = TIPOS_AVALIACAO[0], loteMax = '10', loteGrupo = 'TODOS';
 let loteValores = {}; // usuario -> texto digitado no campinho de nota
 
+// A que grupo de tutoria (T1/T2) um discente pertence, comparando o nome
+// cadastrado na aba Discentes com as listas de TUTORIAS — tolerante a
+// acento/maiúscula/nome incompleto, igual ao "estou nesse evento".
 function grupoTutoriaDoDiscente(d) {
   const nomeTokens = tokensDeNome(d.nome || d.usuario || '');
   if (!nomeTokens.length) return null;
@@ -3464,11 +4407,17 @@ function discentesFiltradosPorGrupo(grupo) {
   return lista.filter(d => grupoTutoriaDoDiscente(d) === grupo);
 }
 
+// Avaliação já lançada pra esse discente, na mesma disciplina+eixo+módulo+
+// tipo+escala escolhida no formulário — é o que faz o lote servir também
+// pra EDITAR em massa um lançamento já feito, não só criar um novo.
 function achaAvaliacaoDoLote(usuario, disciplina, eixo, modulo, tipo, notaMaxima) {
   return state.avaliacoes.find(a => a.usuario === usuario && a.disciplina === disciplina
     && (a.eixo || '') === (eixo || '') && (a.modulo || '') === (modulo || '') && a.tipo === tipo && String(a.notaMaxima) === String(notaMaxima));
 }
 
+// Repreenche loteValores com o que já está lançado para a combinação atual
+// (disciplina/eixo/módulo/tipo/escala) — chamado sempre que uma dessas
+// muda, pra reabrir o lote de lançamento como edição em massa.
 function loteRecarregarValores() {
   loteValores = {};
   discentesOrdenados().forEach(d => {
@@ -3631,6 +4580,7 @@ function renderNotasDiscenteModal(usuario) {
 
 function abrirNotasDoDiscente(usuario) { renderNotasDiscenteModal(usuario); }
 
+/* ---------- presidente: formulário de lançamento/edição de nota ---------- */
 function syncNotaFormFields() {
   const w = $('#nf-w-eixo');
   if (w) w.hidden = $('#nf-disciplina').value !== DISC_HAB;
@@ -3748,6 +4698,7 @@ async function removeNota(id) {
   }
 }
 
+/* ---------- presidente: aba Discentes (cadastro + senha de notas) ---------- */
 function discenteEditRowHTML(d) {
   return `<div class="disc-row">
     <span class="avatar">${esc((d.usuario || '?').slice(-2).toUpperCase())}</span>
@@ -3778,6 +4729,14 @@ function discentesRosterHTML() {
   return h;
 }
 
+/* =====================================================================
+   ENCERRAR SEMESTRE
+   Assistente, só pro presidente, pra arquivar o semestre atual e configurar
+   o próximo (eixos de HP, grupos de tutoria e grupos de HP) — ver
+   encerrarSemestre_/salvarConfiguracaoSemestre_ no Code.gs. Guarda seu
+   estado em semWizard enquanto o modal estiver aberto, do mesmo jeito que
+   o Coordenador guarda o seu em "coord".
+   ===================================================================== */
 let semWizard = null;
 
 function nomeDoGrupo(mapaGrupos, nome) {
@@ -3789,8 +4748,8 @@ function abrirEncerrarSemestre() {
     passo: 'intro',
     rotulo: '',
     eixos: EIXOS.map(titulo => ({ titulo, docentes: (DOCENTES_EIXOS[titulo] || []).join(', ') })),
-    tutoria: {}, 
-    hp: {},
+    tutoria: {}, // nome -> 'T1' | 'T2'
+    hp: {},      // nome -> 'A' | 'B' | 'C' | 'D'
   };
   TODOS_ALFABETICA.forEach(nome => {
     semWizard.tutoria[nome] = nomeDoGrupo(TUTORIAS, nome) || 'T1';
@@ -3917,7 +4876,7 @@ function semWizardGruposHTML() {
     <div class="sem-grupo-row">
       <span class="sem-grupo-nome">${esc(nome)}</span>
       <select class="select" data-sem-tutoria="${esc(nome)}">${['T1', 'T2'].map(g => `<option value="${g}" ${semWizard.tutoria[nome] === g ? 'selected' : ''}>${g}</option>`).join('')}</select>
-      <select class="select" data-sem-hp="${esc(nome)}">${['A', 'B', 'C', 'D'].map(g => `<option value="${g}" ${semWizard.hp[nome] === g ? 'selected' : ''}>Subgrupo ${g}</option>`).join('')}</select>
+      <select class="select" data-sem-hp="${esc(nome)}">${Object.keys(SUBGRUPOS).map(g => `<option value="${esc(g)}" ${semWizard.hp[nome] === g ? 'selected' : ''}>Subgrupo ${esc(g)}</option>`).join('')}</select>
     </div>`).join('');
   return `
     <div class="modal-head">
@@ -3953,7 +4912,7 @@ async function semConfirmarFinal() {
     eixos: semWizard.eixos.map(o => o.titulo.trim()).filter(Boolean),
     docentesEixos: Object.fromEntries(semWizard.eixos.filter(o => o.titulo.trim()).map(o => [o.titulo.trim(), o.docentes.split(',').map(s => s.trim()).filter(Boolean)])),
     tutorias: { T1: TODOS_ALFABETICA.filter(n => semWizard.tutoria[n] === 'T1'), T2: TODOS_ALFABETICA.filter(n => semWizard.tutoria[n] === 'T2') },
-    subgrupos: { A: TODOS_ALFABETICA.filter(n => semWizard.hp[n] === 'A'), B: TODOS_ALFABETICA.filter(n => semWizard.hp[n] === 'B'), C: TODOS_ALFABETICA.filter(n => semWizard.hp[n] === 'C'), D: TODOS_ALFABETICA.filter(n => semWizard.hp[n] === 'D') },
+    subgrupos: Object.fromEntries(Object.keys(SUBGRUPOS).map(k => [k, TODOS_ALFABETICA.filter(n => semWizard.hp[n] === k)])),
   };
   const errEl = $('#sem-err');
   if (!config.tutorias.T1.length || !config.tutorias.T2.length) { if (errEl) { errEl.textContent = 'Os dois grupos de tutoria (T1 e T2) precisam ter pelo menos um discente.'; errEl.hidden = false; } return; }
@@ -4102,6 +5061,15 @@ async function submitDiscenteForm(form) {
     errEl.textContent = e.message || 'Não foi possível salvar.'; errEl.hidden = false;
   }
 }
+
+/* =====================================================================
+   MODAIS
+   ===================================================================== */
+// Confirmação feita pelo PRÓPRIO site, em vez da janelinha nativa do navegador.
+// O navegador simplesmente ignora essa janelinha quando o site roda dentro de um
+// iframe "sandbox" sem permissão de janelas (acontece em alguns jeitos de
+// incorporar o site em outra página) — e aí o botão Excluir parecia não fazer
+// nada. Assim funciona em qualquer lugar e ainda acompanha o tema claro/escuro.
 function confirmar(mensagem, rotulo) {
   return new Promise(resolve => {
     const anterior = document.activeElement;
@@ -4127,9 +5095,12 @@ function confirmar(mensagem, rotulo) {
     });
     document.addEventListener('keydown', teclas, true);
     document.body.appendChild(raiz);
-    raiz.querySelector('[data-confirm="nao"]').focus();
+    raiz.querySelector('[data-confirm="nao"]').focus(); // o foco começa em "Cancelar": Enter sem querer não exclui nada
   });
 }
+
+// Janelinha de ajuda (texto explicativo), aberta pelo botão "?" — mesma
+// técnica da confirmar(), só que sem escolha: um botão só, pra fechar.
 function mostrarAjuda(titulo, corpoHTML) {
   const anterior = document.activeElement;
   const raiz = document.createElement('div');
@@ -4183,12 +5154,15 @@ function discentesHTML(text) {
   }).join('') + `</div>`;
 }
 
+// Para onde o link de um arquivo aponta: arquivo enviado abre no Drive;
+// link de Google Docs/Slides/Planilhas baixa em PDF.
+const arquivoHref = a => a.origem === 'upload' ? (a.abrirUrl || a.downloadUrl || '#') : (a.pdfUrl || a.downloadUrl || a.abrirUrl || '#');
 function anexosEventoHTML(e) {
   const ids = e.arquivosAnexados || [];
   if (!ids.length) return '';
   const itens = ids.map(id => state.arquivos.find(a => a.id === id)).filter(Boolean);
   if (!itens.length) return '';
-  return `<section class="sec"><h4>Material anexado</h4><div class="mural-citas">${itens.map(a => `<a class="mural-cita" href="${esc(a.pdfUrl || a.downloadUrl || a.abrirUrl || '#')}" target="_blank" rel="noopener noreferrer">${icon(a.origem === 'upload' ? 'paperclip' : 'extLink', 13)}<span>${esc(arquivoLabel(a))}</span></a>`).join('')}</div></section>`;
+  return `<section class="sec"><h4>Material anexado</h4><div class="mural-citas">${itens.map(a => `<a class="mural-cita" href="${esc(arquivoHref(a))}" target="_blank" rel="noopener noreferrer">${icon(a.origem === 'upload' ? 'paperclip' : 'extLink', 13)}<span>${esc(arquivoLabel(a))}</span></a>`).join('')}</div></section>`;
 }
 
 function notaEventoHTML(eventoId) {
@@ -4208,7 +5182,7 @@ function eventModalHTML(e) {
   const fol = state.followed.has(e.id);
   const facts = [
     ['calendar', 'Dia', `${capitalize(WD_LONG[(d.getDay() + 6) % 7])}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`],
-    ['clock', 'Horário', `${e.inicio} às ${e.fim} (${per.nome.toLowerCase()})`],
+    isFeriado(e) ? ['clock', 'Duração', 'Dia inteiro'] : ['clock', 'Horário', `${e.inicio} às ${e.fim} (${per.nome.toLowerCase()})`],
     e.local && ['pin', 'Local', e.local],
     e.docente && ['user', e.disciplina === DISC_TUTORIA ? 'Tutor(a)' : 'Docente', e.docente],
   ].filter(Boolean);
@@ -4219,7 +5193,7 @@ function eventModalHTML(e) {
     : '';
   return `
     <div class="modal-head">
-      <span class="chip" style="${catStyle(catKey(e))}">${esc(discFull(e))}</span>
+      <span class="chip" style="${catStyle(catKey(e))}">${catIcon(catKey(e), 13)}${esc(discFull(e))}</span>
       ${e.cancelado === 'Sim' ? `<span class="chip chip-cancelada">${icon('x', 13)} Cancelada</span>` : ''}
       <button class="icon-btn" data-action="close-modal" aria-label="Fechar">${icon('x', 18)}</button>
     </div>
@@ -4254,6 +5228,10 @@ function openEvent(id) {
   openModal(eventModalHTML(e), 'event');
   if (state.session.role !== 'presidente' && e.disciplina === DISC_TUTORIA) carregarMeuTempoFala(e.id);
 }
+
+// Busca (em segundo plano, sem travar a abertura do evento) se essa tutoria
+// já foi encerrada pelo Coordenador e, se sim, mostra só o tempo de fala e as
+// intervenções do PRÓPRIO discente — nunca as dos colegas.
 async function carregarMeuTempoFala(eventoId) {
   try {
     const r = await Backend.tutoriaSessao(state.session.usuario, eventoId);
@@ -4271,7 +5249,21 @@ async function carregarMeuTempoFala(eventoId) {
   } catch (err) { /* não quebra a abertura do evento por isso */ }
 }
 
+/* =====================================================================
+   COORDENADOR DA TUTORIA
+   Painel que QUALQUER discente da turma pode abrir dentro de um evento do
+   tipo Tutoria: define os objetivos/subobjetivos (uma vez, no início),
+   cronometra a fala e conta as intervenções de cada colega (tudo local, no
+   navegador de quem está mediando — é por isso que o site pede "um
+   mediador por vez": não há sincronização em tempo real entre aparelhos) e,
+   ao final, envia pro servidor só o relatório — que trava a sessão pra
+   sempre e passa a mostrar, pra cada discente que reabrir o evento, só o
+   PRÓPRIO tempo de fala e as próprias intervenções.
+   ===================================================================== */
 let coord = null;
+
+// Nomes da lista do evento, na ordem em que aparecem (ignora linhas de
+// título como "Subgrupo A:" — mesma regra de estouNesseEvento).
 function rosterDoEvento(e) {
   const nomes = [];
   String(e.discentes || '').split('\n').forEach(linha => {
@@ -4280,6 +5272,11 @@ function rosterDoEvento(e) {
   });
   return nomes.filter((n, i) => nomes.indexOf(n) === i);
 }
+
+// Atalho de teclado automático: a primeira letra do primeiro nome; quem
+// repetir a letra com um colega ganha um número atrás, só pra identificar
+// visualmente (o atalho em si continua sendo "a primeira letra que achar
+// alguém disponível", igual ao arquivo original que a turma mandou).
 function coordAtribuirAtalhos() {
   const contagemBase = {};
   coord.alunos.forEach(a => {
@@ -4361,6 +5358,9 @@ function coordTopoHTML(subtitulo) {
     </div>
   </div>`;
 }
+
+// Conteúdo do "?" muda conforme a fase — é pra cá que foram as explicações
+// que antes ficavam escritas direto na tela (deixa mais limpo).
 function abrirAjudaCoordenador() {
   if (!coord) return;
   if (coord.fase === 'objetivos' || coord.editando) {
@@ -4395,6 +5395,8 @@ function coordModalHTML() {
   return coordSessaoFaseHTML();
 }
 
+/* ---- Edição de objetivos/subobjetivos — tanto na 1ª vez (antes de começar)
+   quanto depois, durante a sessão (reaproveita o mesmo editor nos dois casos) ---- */
 function coordObjetivosEditorHTML() {
   return coord.rascunho.map((o, i) => `
     <div class="coord-obj-add">
@@ -4459,6 +5461,9 @@ async function iniciarSessaoCoordenador() {
     if (!handleApiError(err)) toast(err.message || 'Não foi possível salvar os objetivos.', 'err');
   }
 }
+
+// Entra/sai do modo de edição dos objetivos SEM sair da sessão ao vivo (o
+// cronômetro continua rodando normalmente por trás).
 function iniciarEdicaoObjetivos() {
   coord.rascunho = (coord.objetivos && coord.objetivos.length ? coord.objetivos : [{ titulo: '', subs: [''] }])
     .map(o => ({ titulo: o.titulo, subs: (o.subs && o.subs.length ? o.subs.slice() : ['']) }));
@@ -4483,6 +5488,10 @@ async function salvarEdicaoObjetivos() {
     if (!handleApiError(err)) toast(err.message || 'Não foi possível salvar os objetivos.', 'err');
   }
 }
+
+/* ---- Fase 2: sessão ao vivo (cronômetro + intervenções) ---- */
+// Lista "achatada" (objetivo + subobjetivos, na ordem) — usada tanto pra
+// navegar com as setas do teclado quanto pro contador "2 de 5".
 function coordTopicosFlat() {
   const out = [];
   (coord.objetivos || []).forEach(o => {
@@ -4502,6 +5511,9 @@ function coordNavegarTopico(delta) {
   coord.topicoAtual = itens[idx].titulo;
   atualizarObjView();
 }
+
+// Só repinta a coluna de objetivos (mantém o resto do painel, inclusive o
+// cronômetro, intacto).
 function atualizarObjView() {
   const box = document.getElementById('coord-obj-view');
   if (box) box.innerHTML = coordObjetivosViewHTML();
@@ -4602,6 +5614,8 @@ function coordToggleFala(idxRaw) {
   reRenderCoordenador();
 }
 
+// Atualização de 1 em 1 segundo — só o chip "falando agora" e a lista de
+// discentes, sem re-renderizar o painel inteiro (evita perder o scroll).
 function coordAtualizarContadores() {
   if (!coord) return;
   const chip = document.getElementById('coord-live-chip');
@@ -4637,6 +5651,8 @@ async function confirmarEncerrarCoordenador() {
     if (!handleApiError(err)) toast(err.message || 'Não foi possível enviar o relatório.', 'err');
   }
 }
+
+/* ---- Fase 3: sessão já encerrada (só o próprio relatório) ---- */
 function coordEncerradaHTML() {
   const meu = coord.meuRelatorio;
   const seg = meu ? Number(meu.tempoSeg) || 0 : 0;
@@ -4653,6 +5669,11 @@ function coordEncerradaHTML() {
   </div>
   <div class="coord-foot"><span class="spacer" style="flex:1"></span><button class="btn" data-action="close-modal">Fechar</button></div>`;
 }
+
+// Atalhos de teclado da sessão ao vivo: a letra do nome dá voz a quem ainda
+// não está falando; Enter pausa quem está com a palavra agora; ←/→ navegam
+// entre os objetivos. Só funciona com o painel aberto, fora de campos de
+// texto e fora do modo de edição dos objetivos.
 document.addEventListener('keydown', ev => {
   if (!coord || coord.fase !== 'sessao' || state.modal !== 'coord' || coord.editando) return;
   if (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA') return;
@@ -4664,9 +5685,53 @@ document.addEventListener('keydown', ev => {
   if (idx >= 0) coordToggleFala(idx);
 });
 
+/* ---------- envio direto de arquivos (Google Drive via Apps Script) ----------
+   O navegador manda o arquivo (em base64) para o Google Script publicado pelo
+   presidente (google-script/Arquivos.gs); o script guarda numa pasta do Drive
+   e devolve os links. A "chave de envio" fica só neste aparelho (localStorage)
+   — nunca no Firestore, que é aberto — então só quem a tem consegue enviar. */
+const MAX_UPLOAD_MB = 25;
+const uploadChave = () => String(store.get('cron.uploadKey', '') || '').trim();
+function lerBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1] || '');
+    r.onerror = () => reject(new ApiError('Não consegui ler o arquivo "' + file.name + '".'));
+    r.readAsDataURL(file);
+  });
+}
+const tipoPorArquivo = nome => /\.(pptx?|key|odp)$/i.test(nome) ? 'Slide' : 'Roteiro';
+const tituloPorArquivo = nome => String(nome || '').replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim() || 'Arquivo';
+// Devolve os campos que o registro do arquivo precisa (origem 'upload').
+async function prepararUpload(file, subpasta) {
+  if (file.size > MAX_UPLOAD_MB * 1024 * 1024) throw new ApiError('"' + file.name + '" passa de ' + MAX_UPLOAD_MB + ' MB — comprima ou use um link do Drive.');
+  const mime = file.type || 'application/octet-stream';
+  const base64 = await lerBase64(file);
+  if (IS_DEMO) return { origem: 'upload', base64, mimeType: mime, nomeOriginal: file.name };
+  if (!UPLOAD_URL) throw new ApiError('O envio direto ainda não foi ligado. Abra Configurações ▸ Arquivos (Google Drive) e siga o passo a passo.');
+  const chave = uploadChave();
+  if (!chave) throw new ApiError('Falta a chave de envio neste aparelho. Digite-a em Configurações ▸ Arquivos (Google Drive).');
+  let j = null;
+  try {
+    const resp = await fetch(UPLOAD_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: 'upload', chave, nome: file.name, mime, subpasta: subpasta || '', base64 }) });
+    j = await resp.json();
+  } catch (e) {
+    throw new ApiError('Não consegui falar com o Google Script. Confira o endereço em Configurações e se a implantação está como "Qualquer pessoa".');
+  }
+  if (!j || !j.ok) throw new ApiError((j && j.erro) || 'O Google Script recusou o envio.');
+  return { origem: 'upload', downloadUrl: j.download, viewUrl: j.view, driveId: j.id, mimeType: mime, nomeOriginal: file.name };
+}
+// Tira o arquivo da pasta (vai pra lixeira do Drive). Melhor esforço: se falhar, o registro some do site do mesmo jeito.
+function apagarDoDrive(driveId) {
+  if (IS_DEMO || !UPLOAD_URL || !uploadChave() || !driveId) return;
+  fetch(UPLOAD_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: 'apagar', chave: uploadChave(), id: driveId }) }).catch(() => {});
+}
+
 /* ---------- formulário do presidente ---------- */
 const optHTML = (val, label, sel) => `<option value="${esc(val)}" ${sel ? 'selected' : ''}>${esc(label)}</option>`;
 
+// Opções de grupo conforme a disciplina: Tutoria usa T1/T2; as demais, subgrupos e divisões.
+// keepExtra: ao editar, mantém o grupo já salvo mesmo que não esteja na lista.
 function groupSelectHTML(disc, current, keepExtra) {
   const groups = groupOptionsFor(disc).map(g => ({ label: g.label, items: g.items.slice() }));
   const listed = groups.some(g => g.items.indexOf(current) >= 0);
@@ -4682,6 +5747,7 @@ function setDocenteHint(text) {
   h.hidden = !text;
 }
 
+// Tutoria: sugere o tutor do grupo escolhido (CONFIG.TUTORES). Nunca sobrescreve um nome digitado à mão.
 function suggestTutor() {
   if ($('#f-disciplina').value !== DISC_TUTORIA) return;
   const g = $('#f-grupo').value, dc = $('#f-docente');
@@ -4690,7 +5756,7 @@ function suggestTutor() {
   if (tutor && (!dc.value.trim() || doOutro)) { dc.value = tutor; setDocenteHint('Tutor(a) do grupo ' + g + '. Pode alterar.'); }
 }
 
-let formAnexos = [];
+let formAnexos = []; // arquivos anexados no formulário de evento, enquanto ele está aberto
 
 function anexosFormInner() {
   return `${formAnexos.length ? `<div class="mu-chips">${formAnexos.map(a => muChipHTML(a, 'form-anexo', arquivoLabel)).join('')}</div>` : ''}
@@ -4726,7 +5792,7 @@ function openForm(ev) {
 
     <div class="row c2">
       <div class="field"><label for="f-disciplina">Disciplina</label>
-        <select class="select" id="f-disciplina" name="disciplina">${DISCIPLINAS.map(d => opt(d, d, d === v.disciplina)).join('')}</select></div>
+        <select class="select" id="f-disciplina" name="disciplina">${DISCIPLINAS.map(d => opt(d, d, d === v.disciplina)).join('')}<option disabled>──────────</option>${opt(DISC_FERIADO, 'Feriado (dia inteiro)', v.disciplina === DISC_FERIADO)}</select></div>
       <div class="field" id="w-eixo" hidden><label for="f-eixo">Eixo</label>
         <select class="select" id="f-eixo" name="eixo"><option value="">Selecione</option>${EIXOS.map(x => opt(x, x, x === v.eixo)).join('')}</select></div>
       <div class="field" id="w-tutoria" hidden><label for="f-tutoria">Momento da tutoria</label>
@@ -4736,13 +5802,13 @@ function openForm(ev) {
     <div class="field"><label for="f-titulo">Título</label>
       <input class="input" id="f-titulo" name="titulo" value="${esc(v.titulo)}" placeholder="Ex.: Abertura do problema 3"></div>
 
-    <div class="row c3">
+    <div class="row c3" id="w-horario">
       <div class="field"><label for="f-data">Dia</label><input class="input" type="date" id="f-data" name="data" value="${esc(v.data)}"></div>
       <div class="field"><label for="f-inicio">Início</label><input class="input" type="time" id="f-inicio" name="inicio" value="${esc(v.inicio)}"></div>
       <div class="field"><label for="f-fim">Fim</label><input class="input" type="time" id="f-fim" name="fim" value="${esc(v.fim)}"></div>
     </div>
 
-    <div class="row c2">
+    <div class="row c2" id="w-localdoc">
       <div class="field"><label for="f-local">Local</label>
         <select class="select" id="f-local-rapido" style="margin-bottom:6px">
           <option value="" ${localConhecido || !v.local ? 'selected' : ''}>${v.local && !localConhecido ? 'Outro (digitado abaixo)' : 'Selecione um local rápido…'}</option>
@@ -4763,16 +5829,22 @@ function openForm(ev) {
       <div id="anexos-wrap">${anexosFormInner()}</div>
       <span class="hint">Quem abrir o evento já vê o material, sem precisar ir em Arquivos.</span></div>
 
-    <div class="field"><label for="f-grupo">Grupo a ser acompanhado</label>
+    <div class="field" id="w-upload"><label for="f-upload">Enviar arquivo agora (opcional)</label>
+      ${UPLOAD_URL || IS_DEMO ? `<div class="up-box">
+        <input type="file" id="f-upload" multiple>
+        <div class="up-lista" id="f-upload-lista"></div>
+        <span class="hint">O arquivo vai para a pasta do Drive, entra na aba Arquivos e já fica anexado a este evento — sem precisar enviar antes e depois citar.</span>
+      </div>` : `<span class="hint">Para enviar arquivos direto daqui, ligue o Google Drive em Configurações ▸ Arquivos (Google Drive). Enquanto isso, use "Anexar da aba Arquivos" acima.</span>`}</div>
+
+    <div class="field" id="w-grupo"><label for="f-grupo">Grupo a ser acompanhado</label>
       <select class="select" id="f-grupo" name="grupo">${groupSelectHTML(v.disciplina, v.grupo, true)}</select>
       <div class="quick" id="q-pneumo" hidden>
         <span class="hint" style="width:100%">Pneumologia costuma juntar dois subgrupos, ou a turma toda:</span>
-        <button type="button" data-action="pick-group" data-g="A&amp;D">A &amp; D</button>
-        <button type="button" data-action="pick-group" data-g="B&amp;C">B &amp; C</button>
+        ${SUBGRUPOS_JUNTOS.filter(j => j.split('&').every(x => SUBGRUPOS[x])).map(j => `<button type="button" data-action="pick-group" data-g="${esc(j)}">${esc(j.split('&').join(' & '))}</button>`).join('')}
         <button type="button" data-action="pick-group" data-g="TODOS">Turma toda</button>
       </div></div>
 
-    <div class="field"><label for="f-discentes">Discentes do grupo</label>
+    <div class="field" id="w-discentes"><label for="f-discentes">Discentes do grupo</label>
       <textarea class="textarea" id="f-discentes" name="discentes" rows="7">${esc(v.discentes)}</textarea>
       <span class="hint">Preenchido automaticamente ao escolher o grupo. Você pode ajustar a lista.</span></div>
 
@@ -4797,12 +5869,18 @@ function syncFormFields() {
   $('#w-tutoria').hidden = disc !== DISC_TUTORIA;
   $('#l-docente').textContent = disc === DISC_TUTORIA ? 'Tutor(a)' : 'Docente';
   $('#q-pneumo').hidden = !(disc === DISC_HAB && $('#f-eixo').value === 'Pneumologia');
+  // Feriado ocupa o dia inteiro: some horário, local, docente, grupo e lista de discentes.
+  const fer = disc === DISC_FERIADO;
+  ['w-localdoc', 'w-grupo', 'w-discentes'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = fer; });
+  const hor = $('#f-inicio'), hor2 = $('#f-fim');
+  if (hor && hor2) { hor.closest('.field').hidden = fer; hor2.closest('.field').hidden = fer; $('#w-horario').classList.toggle('c3', !fer); $('#w-horario').classList.toggle('c1', fer); }
 }
 
 function onFormChange(t) {
   if (t.id === 'f-disciplina') {
     syncFormFields();
     const form = t.form, grp = $('#f-grupo'), txt = $('#f-discentes');
+    if (t.value === DISC_FERIADO) { form.dataset.disc = t.value; return; }
     const antes = grp.value, discAntes = form.dataset.disc || '';
     const intacto = txt.value.trim() === discentesText(antes, discAntes).trim();
     grp.innerHTML = groupSelectHTML(t.value, antes, false);
@@ -4827,6 +5905,10 @@ function onFormChange(t) {
 async function submitForm(form) {
   const ev = Object.fromEntries(new FormData(form).entries());
   ev.arquivosAnexados = formAnexos.map(a => a.id);
+  const ehFeriado = ev.disciplina === DISC_FERIADO;
+  if (ehFeriado) { ev.inicio = '00:00'; ev.fim = '23:59'; ev.grupo = ''; ev.discentes = ''; ev.local = ''; ev.docente = ''; }
+  const upInput = $('#f-upload');
+  const arquivosParaEnviar = upInput && upInput.files ? Array.from(upInput.files) : [];
   const errs = [];
   if (!ev.titulo.trim()) errs.push('Informe o título.');
   if (!ev.data) errs.push('Escolha o dia.');
@@ -4844,6 +5926,24 @@ async function submitForm(form) {
   const label = btn.textContent;
   btn.disabled = true; btn.textContent = 'Salvando…';
   try {
+    // Arquivos escolhidos aqui: sobem para o Drive, entram em Arquivos e já
+    // ficam anexados a este evento (tudo antes de salvar o evento).
+    for (let n = 0; n < arquivosParaEnviar.length; n++) {
+      const f = arquivosParaEnviar[n];
+      btn.textContent = `Enviando arquivo ${n + 1} de ${arquivosParaEnviar.length}…`;
+      const up = await prepararUpload(f, ehFeriado ? DISCIPLINAS[0] : ev.disciplina);
+      const disc = ehFeriado ? DISCIPLINAS[0] : ev.disciplina;
+      const reg = Object.assign({
+        id: '', titulo: tituloPorArquivo(f.name), disciplina: disc, tipo: tipoPorArquivo(f.name), temDocente: 'Não', docente: '',
+        modulo: ev.disciplina === DISC_HAB ? (ev.eixo || '') : '', cobradoProva: 'Não', link: '',
+      }, up);
+      const ra = await Backend.saveArquivo(state.session.token, reg);
+      const ia = state.arquivos.findIndex(x => x.id === ra.arquivo.id);
+      if (ia >= 0) state.arquivos[ia] = ra.arquivo; else state.arquivos.push(ra.arquivo);
+      if (ra.versionArq) state.versionArq = ra.versionArq;
+      ev.arquivosAnexados.push(ra.arquivo.id);
+    }
+    btn.textContent = 'Salvando…';
     const r = await Backend.saveEvent(state.session.token, ev);
     const saved = norm(r.event);
     const i = state.events.findIndex(x => x.id === saved.id);
@@ -4878,12 +5978,23 @@ async function removeEvent(id) {
     if (!handleApiError(e)) toast(e.message || 'Não foi possível excluir.', 'err');
   }
 }
+
+/* ---------- formulário de arquivo (presidente) ---------- */
+
 function syncArquivoFields() {
   const temDoc = $('#g-form input[name=temDocente]:checked').value === 'Sim';
   $('#w-docente').hidden = !temDoc;
+  // Site e Link de Livro são sempre link; os outros tipos aceitam link OU arquivo enviado.
+  const soLink = TIPOS_SO_LINK.indexOf($('#g-tipo').value) >= 0;
+  $('#w-origem').hidden = soLink;
+  const origem = soLink ? 'link' : $('#g-form input[name=origem]:checked').value;
+  $('#w-link').hidden = origem !== 'link';
+  $('#w-arquivo').hidden = origem !== 'upload';
 }
 
 function openArquivoForm(a) {
+  // Arquivos da turma: por link (Drive, Docs...) ou enviados direto daqui
+  // (vão para uma pasta do Google Drive pelo Google Script — ver Configurações).
   const v = Object.assign({ titulo: '', disciplina: DISCIPLINAS[0], tipo: TIPOS_DOCUMENTO[0], temDocente: 'Não', docente: '', modulo: '', cobradoProva: 'Não', origem: 'link', link: '' }, a || {});
   const opt = optHTML;
   const docentes = docentesFor(v.disciplina);
@@ -4905,6 +6016,19 @@ function openArquivoForm(a) {
       <div class="field"><label for="g-tipo">Tipo de documento</label>
         <select class="select" id="g-tipo" name="tipo">${TIPOS_DOCUMENTO.map(t => opt(t, t, t === v.tipo)).join('')}</select></div>
     </div>
+
+    <div class="field" id="w-origem"><label>Como adicionar?</label>
+      <div class="seg full">
+        <label><input type="radio" name="origem" value="link" ${v.origem !== 'upload' ? 'checked' : ''}> Colar um link</label>
+        <label><input type="radio" name="origem" value="upload" ${v.origem === 'upload' ? 'checked' : ''}> Enviar arquivo</label>
+      </div></div>
+
+    <div class="field" id="w-arquivo" hidden><label for="g-file">Arquivo do seu computador</label>
+      <div class="up-box">
+        <input type="file" id="g-file">
+        ${v.origem === 'upload' && a ? `<span class="hint">Arquivo atual: <b>${esc(v.nomeOriginal || v.titulo)}</b>. Escolha outro só se quiser trocar.</span>` : ''}
+        ${UPLOAD_URL || IS_DEMO ? `<span class="hint">Vai para a pasta do Google Drive da turma (até ${MAX_UPLOAD_MB} MB) e fica disponível para todos.</span>` : `<span class="hint" style="color:#c62f2f">O envio direto ainda não foi ligado. Abra Configurações ▸ Arquivos (Google Drive) e siga o passo a passo.</span>`}
+      </div></div>
 
     <div class="field" id="w-link"><label for="g-link">Link</label>
       <input class="input" id="g-link" name="link" value="${esc(v.link)}" placeholder="Cole aqui o link (Google Docs/Slides/Planilhas vira PDF automaticamente)">
@@ -4946,16 +6070,20 @@ function openArquivoForm(a) {
 async function submitArquivoForm(form) {
   const fd = new FormData(form);
   const tipo = fd.get('tipo');
+  // Sem Firebase Storage neste projeto (por escolha) — sempre por link.
   const arquivo = {
     id: fd.get('id') || '', titulo: (fd.get('titulo') || '').trim(), disciplina: fd.get('disciplina'), tipo,
     temDocente: fd.get('temDocente'), docente: (fd.get('docente') || '').trim(), modulo: (fd.get('modulo') || '').trim(),
-    cobradoProva: fd.get('cobradoProva'), origem: 'link',
+    cobradoProva: fd.get('cobradoProva'), origem: TIPOS_SO_LINK.indexOf(tipo) >= 0 ? 'link' : (fd.get('origem') === 'upload' ? 'upload' : 'link'),
     link: (fd.get('link') || '').trim(),
   };
+  const anterior = arquivo.id ? state.arquivos.find(x => x.id === arquivo.id) : null;
+  const arqEscolhido = $('#g-file') && $('#g-file').files ? $('#g-file').files[0] : null;
   const errs = [];
   if (!arquivo.titulo) errs.push('Informe o título.');
   if (arquivo.temDocente === 'Sim' && !arquivo.docente) errs.push('Informe qual docente pediu ou usou o material.');
-  if (!arquivo.link) errs.push('Informe o link.');
+  if (arquivo.origem === 'link' && !arquivo.link) errs.push('Informe o link.');
+  if (arquivo.origem === 'upload' && !arqEscolhido && !(anterior && anterior.origem === 'upload')) errs.push('Escolha o arquivo a enviar.');
   const errEl = $('#g-err');
   if (errs.length) { errEl.textContent = errs.join(' '); errEl.hidden = false; return; }
   errEl.hidden = true;
@@ -4964,7 +6092,15 @@ async function submitArquivoForm(form) {
   const label = btn.textContent;
   btn.disabled = true; btn.textContent = 'Salvando…';
   try {
+    if (arquivo.origem === 'upload' && arqEscolhido) {
+      btn.textContent = 'Enviando arquivo…';
+      Object.assign(arquivo, await prepararUpload(arqEscolhido, arquivo.disciplina), { link: '' });
+    } else if (arquivo.origem === 'upload' && anterior) {
+      ['downloadUrl', 'viewUrl', 'driveId', 'mimeType', 'nomeOriginal'].forEach(k => { if (anterior[k]) arquivo[k] = anterior[k]; });
+      arquivo.link = '';
+    }
     const r = await Backend.saveArquivo(state.session.token, arquivo);
+    if (anterior && anterior.driveId && arqEscolhido && r.arquivo.driveId !== anterior.driveId) apagarDoDrive(anterior.driveId);
     const i = state.arquivos.findIndex(x => x.id === r.arquivo.id);
     if (i >= 0) state.arquivos[i] = r.arquivo; else state.arquivos.push(r.arquivo);
     if (r.versionArq) state.versionArq = r.versionArq;
@@ -4981,8 +6117,10 @@ async function submitArquivoForm(form) {
 
 async function removeArquivo(id) {
   if (!(await confirmar('Excluir este arquivo? Ele sai de Arquivos para todos os discentes.'))) return;
+  const alvo = state.arquivos.find(a => a.id === id);
   try {
     const r = await Backend.deleteArquivo(state.session.token, id);
+    if (alvo && alvo.driveId) apagarDoDrive(alvo.driveId);
     state.arquivos = state.arquivos.filter(a => a.id !== id);
     if (r.versionArq) state.versionArq = r.versionArq;
     saveCache();
@@ -5011,10 +6149,20 @@ async function moverArquivo(id, direcao) {
     if (!handleApiError(e)) { toast(e.message || 'Não foi possível salvar a nova ordem.', 'err'); await sync({ force: true }); }
   }
 }
+
+/* ---------- formulário do mural (presidente) ---------- */
+// Acha o evento/arquivo cujo rótulo (o texto mostrado no campo) bate
+// exatamente com o que a pessoa digitou/escolheu do datalist.
+// Subtipo do aviso — sempre no início do texto, em negrito, com "■" na
+// frente (ex.: "■ AVISOS | ..."). Mesma lista do servidor (Code.gs).
 const SUBTIPOS_MURAL = ['INFORMES', 'RELEMBRANDO', 'MUDANÇA DE SALA', 'MUDANÇA DE HORÁRIO', 'ENQUETE', 'PRAZOS', 'AVISOS', 'ARQUIVOS'];
 let muCitEventos = [], muCitArquivos = [], muEhEnquete = false, muOpcoes = ['', ''], muMultipla = false, muSubtipo = '';
 
 function muResetEstado() { muCitEventos = []; muCitArquivos = []; muEhEnquete = false; muOpcoes = ['', '']; muMultipla = false; muSubtipo = ''; }
+
+// Lê da tela o que a pessoa já digitou (texto das opções, checkbox de
+// múltipla escolha) antes de redesenhar o formulário — assim adicionar ou
+// remover uma opção/citação nunca apaga o que já estava escrito.
 function muCapturarEstadoDoDOM() {
   const inputsOpcao = document.querySelectorAll('[data-mu-opcao]');
   if (inputsOpcao.length) muOpcoes = [...inputsOpcao].map(el => el.value);
@@ -5023,6 +6171,11 @@ function muCapturarEstadoDoDOM() {
   const selSubtipo = $('#mu-subtipo');
   if (selSubtipo) muSubtipo = selSubtipo.value;
 }
+
+// Eventos futuros primeiro (mais próximo primeiro); os que já passaram vão
+// pro final, agrupados como "Outros eventos passados" — continuam podendo
+// ser citados (às vezes faz sentido, ex.: corrigir algo sobre um evento que
+// já aconteceu), só não atrapalham quem geralmente quer citar algo futuro.
 function eventoOptionsAgrupadosHTML(excluidos) {
   const hojeISO = iso(new Date());
   const disponiveis = state.events.filter(e => !excluidos.some(x => x.id === e.id));
@@ -5146,6 +6299,9 @@ async function votarEnquete(avisoId, opcao) {
   const m = state.mural.find(x => x.id === avisoId);
   if (!m) return;
   votosEmAndamento.add(chave);
+  // Aplica na tela IMEDIATAMENTE, antes de esperar o servidor responder — o
+  // Apps Script de verdade pode levar alguns segundos por chamada, e sem
+  // isso o clique parecia não fazer nada até essa resposta chegar.
   aplicarVotoLocal(m, opcao);
   saveCache();
   renderView();
@@ -5161,6 +6317,11 @@ async function votarEnquete(avisoId, opcao) {
     votosEmAndamento.delete(chave);
   }
 }
+
+// Aplica, no estado local, o mesmo efeito que o servidor acabou de aplicar
+// (votar numa opção nova troca o voto anterior se for de escolha única;
+// clicar de novo na mesma opção desmarca). Só usado logo depois de o
+// servidor confirmar o voto — é só pra tela reagir na hora.
 function aplicarVotoLocal(m, opcao) {
   const eu = state.session.usuario;
   const jaTinha = m.meuVoto.indexOf(opcao) >= 0;
@@ -5176,13 +6337,15 @@ function aplicarVotoLocal(m, opcao) {
     m.meuVoto.push(opcao);
   }
 }
+
+/* ---------- formulário de Data Importante (presidente) ---------- */
 function openDataForm(item) {
   const v = Object.assign({ titulo: '', data: iso(new Date()), categoria: CATEGORIAS_DATA[0], observacoes: '' }, item || {});
   openModal(`
   <form id="dt-form" novalidate action="#">
     <div class="modal-head">
       <h2>${item ? 'Editar data' : 'Nova data importante'}</h2>
-      <button type="button" class="icon-btn" data-action="close-modal" aria-label="Fechar">${icon('x', 18)}</button>
+      <button type="button" class="icon-btn" data-action="datas" aria-label="Voltar">${icon('x', 18)}</button>
     </div>
     <input type="hidden" name="id" value="${esc(v.id || '')}">
     <div class="field"><label for="dt-titulo">Título</label>
@@ -5197,7 +6360,7 @@ function openDataForm(item) {
     <p class="form-err" id="dt-err" hidden></p>
     <div class="modal-foot" style="margin-top:8px">
       <span class="spacer"></span>
-      <button type="button" class="btn" data-action="close-modal">Cancelar</button>
+      <button type="button" class="btn" data-action="datas">Cancelar</button>
       <button type="button" class="btn primary" data-action="submit-data-form">${item ? 'Salvar alterações' : 'Salvar'}</button>
     </div>
   </form>`, 'dtform');
@@ -5224,8 +6387,7 @@ async function submitDataForm(form) {
     state.datas.sort((a, b) => a.data.localeCompare(b.data));
     if (r.versionDatas) state.versionDatas = r.versionDatas;
     saveCache();
-    closeModal();
-    renderView();
+    voltarParaDatas();
     toast('Data salva.');
   } catch (e) {
     btn.disabled = false; btn.textContent = label;
@@ -5241,7 +6403,7 @@ async function removeData(id) {
     state.datas = state.datas.filter(x => x.id !== id);
     if (r.versionDatas) state.versionDatas = r.versionDatas;
     saveCache();
-    renderView();
+    voltarParaDatas();
     toast('Data excluída.');
   } catch (e) {
     if (!handleApiError(e)) toast(e.message || 'Não foi possível excluir.', 'err');
@@ -5322,8 +6484,11 @@ async function toggleCancelado(id) {
   }
 }
 
+/* =====================================================================
+   NAVEGAÇÃO E EVENTOS DA INTERFACE
+   ===================================================================== */
 function shift(dir) {
-  if (state.view === 'dia') return;
+  if (state.view === 'dia') return; // visão "Hoje" é fixa, sem navegação
   const c = state.cursor;
   if (state.tab === 'cronograma' && state.view === 'mes') state.cursor = new Date(c.getFullYear(), c.getMonth() + dir, 1);
   else state.cursor = addDays(c, 7 * dir);
@@ -5341,7 +6506,7 @@ document.addEventListener('click', ev => {
   const a = el.dataset.action, id = el.dataset.id;
   switch (a) {
     case 'login-role': loginRole = el.dataset.role; renderLogin(); break;
-    case 'tab': state.tab = el.dataset.tab; if (state.tab === 'acompanhados') state.view = 'dia'; renderView(); break;
+    case 'tab': cfgSujo = false; state.tab = el.dataset.tab; if (state.tab === 'acompanhados') state.view = 'dia'; renderView(); break;
     case 'go-tab': state.tab = el.dataset.tab; renderView(); break;
     case 'prev': shift(-1); break;
     case 'next': shift(1); break;
@@ -5385,6 +6550,11 @@ document.addEventListener('click', ev => {
       if (a === 'hist-print') setTimeout(imprimirSemana, 150);
       break;
     case 'pick-group': { const s = $('#f-grupo'); s.value = el.dataset.g; onFormChange(s); break; }
+    // Os botões de Entrar/Salvar são type="button" (não "submit") de propósito: no modo
+    // IFRAME em que o Apps Script publica a página, um botão type="submit" pode disparar o
+    // envio nativo do formulário antes do JavaScript ter chance de bloquear, e o Google
+    // documenta que isso navega para uma página em branco. Chamando a função direto no
+    // clique, esse envio nativo nunca chega a existir.
     case 'submit-login': { const f = el.closest('form'); if (f) doLogin(f); break; }
     case 'submit-event-form': { const f = el.closest('form'); if (f) submitForm(f); break; }
     case 'new-arquivo': openArquivoForm(null); break;
@@ -5393,6 +6563,9 @@ document.addEventListener('click', ev => {
     case 'mover-arquivo': moverArquivo(id, el.dataset.dir); break;
     case 'submit-arquivo-form': { const f = el.closest('form'); if (f) submitArquivoForm(f); break; }
     case 'calendar': openCalendarModal(); break;
+    case 'datas': openDatasModal(); break;
+    case 'baixar-ics': baixarICS(); break;
+    case 'cfg-sec': case 'cfg-save-visual': case 'cfg-add-disc': case 'cfg-add-eixo': case 'cfg-del-cat': case 'cfg-add-sub': case 'cfg-del-sub': case 'cfg-save-grupos': case 'cfg-save-prof': case 'cfg-save-locais': case 'cfg-save-drive': case 'cfg-test-drive': cfgAcao(a, el); break;
     case 'copy-ics': copyIcsLink(); break;
     case 'notificacoes': abrirNotificacoes(); break;
     case 'marcar-notif-lida': marcarNotificacaoLida(el.dataset.id); break;
@@ -5465,10 +6638,14 @@ document.addEventListener('change', ev => {
   if (ev.target.closest('#lote-form')) {
     const id = ev.target.id;
     if (id === 'lf-grupo') {
+      // só filtra quem aparece na lista — não afeta o que já foi digitado
       loteCapturarEstadoDoDOM();
       loteGrupo = ev.target.value;
       reRenderLoteForm();
     } else if (['lf-disciplina', 'lf-eixo', 'lf-modulo', 'lf-tipo', 'lf-max'].indexOf(id) >= 0) {
+      // muda QUAL lançamento está sendo editado: descarta o que ainda não
+      // foi salvo dessa combinação anterior e recarrega com o que já existe
+      // pra disciplina/eixo/módulo/tipo/escala nova.
       if (id === 'lf-disciplina') { loteDisciplina = ev.target.value; if (loteDisciplina !== DISC_HAB) loteEixo = ''; if (!precisaModuloAvaliacao(loteDisciplina, loteTipo)) loteModulo = ''; }
       else if (id === 'lf-eixo') loteEixo = ev.target.value;
       else if (id === 'lf-modulo') loteModulo = ev.target.value.trim();
@@ -5508,7 +6685,20 @@ document.addEventListener('change', ev => {
     }
   }
 });
+
+// Sem botão type="submit" isso normalmente não dispara mais, mas fica como rede de
+// segurança para o caso de a pessoa apertar Enter (ex.: formulário de login, que às
+// vezes tem um único campo — o navegador pode enviar o formulário nesse caso mesmo
+// sem nenhum botão de envio).
 document.addEventListener('input', ev => {
+  if (ev.target.closest && ev.target.closest('#cfg-root')) {
+    cfgSujo = true;
+    const row = ev.target.closest('[data-cfg-cat]');
+    if (row) {
+      const cor = row.querySelector('.cfg-cor').value, ic = row.querySelector('.cfg-icone').value;
+      row.querySelector('.cfg-prev').innerHTML = cfgChipHTML(row.dataset.cfgCat, row.dataset.label, cor, ic);
+    }
+  }
   if (ev.target.id === 'busca-input') {
     const termo = ev.target.value;
     $('#busca-resultados').innerHTML = termo.trim().length >= 2 ? buscaResultadosHTML(buscarTudo(termo.trim())) : `<p class="muted">Digite pelo menos 2 letras para buscar.</p>`;
@@ -5528,6 +6718,18 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && state.mo
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 window.addEventListener('online', () => sync({ silent: false }));
 window.addEventListener('storage', ev => { if (IS_DEMO && ev.key === 'cron.demo') sync(); });
+
+/* =====================================================================
+   INÍCIO
+   ===================================================================== */
+// Login persistente sem link pessoal: o Firebase Auth guarda a sessão no
+// aparelho sozinho (IndexedDB), e aqui a gente só acelera a entrada usando
+// a sessão já salva em cache (localStorage) — assim que o Auth SDK
+// restaurar a sessão de verdade em segundo plano, as próximas chamadas ao
+// Firestore já saem autenticadas normalmente, sem o usuário perceber nada.
+// Se por algum motivo a sessão do Auth não existir mais (ex.: expirou ou
+// foi limpa), a primeira sincronização volta erro de autenticação e
+// handleApiError() já devolve pro login (ver sync()/logout()).
 (function boot() {
   const s = store.get('cron.session');
   if (s && s.usuario) {
@@ -5540,6 +6742,12 @@ window.addEventListener('storage', ev => { if (IS_DEMO && ev.key === 'cron.demo'
     renderLogin();
   }
 })();
+
+// Registra o Service Worker (sw.js) — é um dos requisitos do navegador pra
+// oferecer "Instalar aplicativo" no Android/Chrome/Edge (ver
+// beforeinstallprompt, mais acima). Sem HTTPS (ex.: abrindo o arquivo direto
+// do computador) o navegador recusa o registro sozinho; nesse caso o site
+// continua funcionando normalmente, só sem a opção de instalar.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* sem instalação, sem problema */ }); });
 }
