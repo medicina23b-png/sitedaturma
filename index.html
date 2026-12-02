@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cronograma Acadêmico</title>
+<title>Cronograma acadêmico</title>
 
 <!-- ---------- "instalar como app" (ícone na tela de início, sem barra do
      navegador). iOS: usa as tags apple-*. Android/Chrome: usa o manifest.json. ---------- -->
@@ -1128,6 +1128,12 @@ const ICONS = {
   briefcase: '<rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
   zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
   eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  brain: '<path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/><path d="M17.599 6.5a3 3 0 0 0 .399-1.375"/><path d="M6.003 5.125A3 3 0 0 0 6.401 6.5"/><path d="M3.477 10.896a4 4 0 0 1 .585-.396"/><path d="M19.938 10.5a4 4 0 0 1 .585.396"/><path d="M6 18a4 4 0 0 1-1.967-.516"/><path d="M19.967 17.484A4 4 0 0 1 18 18"/>',
+  kidney: '<path d="M7.5 2.5C5 2.5 3.5 5 3.5 8.2c0 3.2 1.4 5.8 3.4 5.8 1.3 0 1.9-.9 1.9-2 0-1.1-.7-1.4-.7-2.4 0-1.1.9-1.6.9-3.3 0-1.8-.5-3.8-1.5-3.8Z"/><path d="M16.5 2.5C19 2.5 20.5 5 20.5 8.2c0 3.2-1.400 5.8-3.4 5.8-1.3 0-1.9-.9-1.9-2 0-1.1.7-1.4.7-2.4 0-1.1-.9-1.6-.9-3.3 0-1.8.5-3.8 1.5-3.8Z"/><path d="M8.2 14c0 2.600 2 3.200 3.800 4.400"/><path d="M15.800 14c0 2.600-2 3.200-3.800 4.400"/><path d="M10.500 18.500c-.8.600-.8 3 1.500 3s2.300-2.400 1.500-3c-.5-.4-2.500-.4-3 0Z"/>',
+  femur: '<path d="M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z"/>',
+  platelets: '<circle cx="7.500" cy="8" r="3.500"/><circle cx="17" cy="7" r="2.500"/><circle cx="14.500" cy="16.500" r="3.800"/><circle cx="5.500" cy="18" r="2"/><path d="M7.500 8h.01M17 7h.01M14.500 16.500h.01"/>',
+  heartAnat: '<path d="M12 9C10.5 7 7 6.8 5.5 9c-1.6 2.3-1 5.5 1 8 1.4 1.7 3.4 3 5.5 4.5 4.5-2 8.5-5.5 8.5-10 0-2.5-1.6-4.5-4-4.5-1.2 0-2.3.5-3 1.5"/><path d="M9.5 7.5V3M12 9V5.5"/><path d="M14.8 7V5.5a2.7 2.7 0 0 1 5.4 0V8"/><path d="M12 21.5c-.5-3.5 0-6.5 1.8-9"/>',
+  clinic: '<path d="m3 10.500 9-7.500 9 7.500"/><path d="M5 9v11.500h14V9"/><path d="M12 12v5.500M9.250 14.750h5.500"/>',
   settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
   cloudUp: '<path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/>',
 };
@@ -1138,6 +1144,7 @@ const ICONES_ESCOLHA = [
   ['droplet', 'Gota'], ['smile', 'Rosto'], ['shield', 'Proteção'], ['graduation', 'Formatura'], ['globe', 'Comunidade'],
   ['flag', 'Bandeira'], ['home', 'Casa'], ['briefcase', 'Maleta'], ['zap', 'Raio'], ['eye', 'Olho'],
   ['target', 'Alvo'], ['star', 'Estrela'], ['mic', 'Microfone'], ['bell', 'Sino'], ['folder', 'Pasta'],
+  ['brain', 'Cérebro'], ['kidney', 'Próstata e rins'], ['femur', 'Osso (fêmur)'], ['platelets', 'Plaquetas'], ['heartAnat', 'Coração anatômico'], ['clinic', 'Unidade de saúde'],
 ];
 const icon = (n, s = 18, fill = false) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
 
@@ -3846,7 +3853,8 @@ function cfgCatRowHTML(key, label, o) {
   return `<div class="cfg-row" data-cfg-cat="${esc(key)}" data-label="${esc(label)}">
     <div class="cfg-nome">${esc(label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</div>
     <input type="color" class="cfg-cor" value="${esc(cor)}" aria-label="Cor de ${esc(label)}">
-    <select class="select cfg-icone" aria-label="Ícone de ${esc(label)}" style="width:170px"><option value="">Sem ícone</option>${ICONES_ESCOLHA.map(([n, l]) => optHTML(n, l, n === ic)).join('')}</select>
+    <input class="input cfg-hex" value="${esc(String(cor).toUpperCase())}" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Código HEX de ${esc(label)}" placeholder="#RRGGBB" style="width:96px;font-family:ui-monospace,Menlo,monospace;text-transform:uppercase">
+    <select class="select cfg-icone" aria-label="Ícone de ${esc(label)}" style="width:200px"><option value="">Sem ícone</option>${ICONES_ESCOLHA.map(([n, l]) => optHTML(n, l, n === ic)).join('')}</select>
     <span class="cfg-prev">${cfgChipHTML(key, label, cor, ic)}</span>
     ${o.del ? `<button class="icon-btn" data-action="cfg-del-cat" data-kind="${o.del}" data-nome="${esc(o.nome)}" aria-label="Excluir ${esc(label)}" title="Excluir">${icon('trash', 15)}</button>` : '<span style="width:34px"></span>'}
   </div>`;
@@ -3976,12 +3984,19 @@ const cfgNomeExiste = nome => {
 };
 const cfgProximaCor = () => CORES_SUGERIDAS[(DISC_EXTRAS.length + EIXOS.length) % CORES_SUGERIDAS.length];
 
+// Aceita "#a1b2c3", "a1b2c3", "#abc" ou "abc" e devolve "#a1b2c3" (minúsculo) — ou '' se não for um HEX válido.
+function hexValido(txt) {
+  let h = String(txt || '').trim().replace(/^#/, '').toLowerCase();
+  if (/^[0-9a-f]{3}$/.test(h)) h = h.split('').map(c => c + c).join('');
+  return /^[0-9a-f]{6}$/.test(h) ? '#' + h : '';
+}
 // Guarda as cores/ícones que estão na tela (só o que difere do padrão é gravado).
 function cfgColetarVisual() {
   const cores = {}, icones = {};
   document.querySelectorAll('[data-cfg-cat]').forEach(row => {
     const k = row.dataset.cfgCat;
-    const cor = row.querySelector('.cfg-cor').value, ic = row.querySelector('.cfg-icone').value;
+    const cor = hexValido(row.querySelector('.cfg-hex').value) || row.querySelector('.cfg-cor').value;
+    const ic = row.querySelector('.cfg-icone').value;
     if (cor !== CORES_PADRAO[k]) cores[k] = cor;
     if (ic !== (ICONES_PADRAO[k] || '')) icones[k] = ic;
   });
@@ -3993,7 +4008,12 @@ async function cfgAcao(a, el) {
   if (!isP) return;
   if (a === 'cfg-sec') { cfgSecao = el.dataset.sec; cfgSujo = false; renderView(); return; }
 
-  if (a === 'cfg-save-visual') { await cfgSalvar(cfgColetarVisual(), 'Cores e ícones salvos.'); return; }
+  if (a === 'cfg-save-visual') {
+    const ruim = [...document.querySelectorAll('[data-cfg-cat]')].find(r => r.querySelector('.cfg-hex').value.trim() && !hexValido(r.querySelector('.cfg-hex').value));
+    if (ruim) { toast('Código HEX inválido em "' + ruim.dataset.label + '". Use o formato #RRGGBB (ex.: #FFF699).', 'err'); return; }
+    await cfgSalvar(cfgColetarVisual(), 'Cores e ícones salvos.');
+    return;
+  }
 
   if (a === 'cfg-add-disc') {
     const nome = ($('#cfg-nova-disc').value || '').trim();
@@ -6695,7 +6715,10 @@ document.addEventListener('input', ev => {
     cfgSujo = true;
     const row = ev.target.closest('[data-cfg-cat]');
     if (row) {
-      const cor = row.querySelector('.cfg-cor').value, ic = row.querySelector('.cfg-icone').value;
+      const seletor = row.querySelector('.cfg-cor'), campoHex = row.querySelector('.cfg-hex');
+      if (ev.target === seletor) campoHex.value = seletor.value.toUpperCase();
+      else if (ev.target === campoHex) { const h = hexValido(campoHex.value); campoHex.style.borderColor = h || !campoHex.value.trim() ? '' : '#d64545'; if (h) seletor.value = h; }
+      const cor = seletor.value, ic = row.querySelector('.cfg-icone').value;
       row.querySelector('.cfg-prev').innerHTML = cfgChipHTML(row.dataset.cfgCat, row.dataset.label, cor, ic);
     }
   }
